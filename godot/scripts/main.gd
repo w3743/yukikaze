@@ -1229,6 +1229,9 @@ func _step_flight(delta: float) -> void:
 			_push_comm(str(re.get("callsign", "WSO")), str(re.get("text", "")),
 					str(re.get("kind", "info")))
 		_mf_state["env_i"] = _env_state["env_i"]
+		# W-hardcode-audit：update_env sfx 事件消费（EMP 警告音此前被丢弃）
+		for s_v in eev.get("sfx", []):
+			_audio.play(str(s_v))
 		# W-sub：env 效果链——lock 减速经 combat st env_interf（lock_system 192 读取）；
 		# 数据链受扰 link.jammed（上游 7786 interf>0.35 || jamming）
 		_combat.st["env_interf"] = float(eev.get("interf", 0.0))
@@ -1304,6 +1307,9 @@ func _step_flight(delta: float) -> void:
 	if _glue != null:
 		var gt: Dictionary = _glue.tick(delta, held, just, _fc_st)
 		_on_scan_confirm(gt)
+		# W-hardcode-audit：glue ciws/sam 无线电事件消费（此前 update_ciws 返回被丢弃）
+		for c_v in gt.get("comm", []):
+			_push_comm("BANSHEE", str(c_v), "info")
 	if _demo == 4:
 		_demo4_script(delta)
 	_player.global_position = _fc_st["pos"]
@@ -1659,8 +1665,12 @@ func _p2d_post_tick(delta: float, held: Dictionary, just: Dictionary, prev_agl: 
 func _hud_snapshot() -> Dictionary:
 	var p: Dictionary = _combat.st["player"]
 	var f: Vector3 = _fc_st["quat"] * Vector3(0.0, 0.0, -1.0)
+	var podst: Dictionary = _glue.pod_state() if (_glue != null and _glue.pod != null) else {}
+	# W-hardcode-audit：快照此前硬编码 mode/friendlies/gunHeat 并丢弃约 20 个活持有者
+	# （missiles/lock/pod/texts/facilities/yuki/autorun/link/relay/...）→ HUD 字段惰性；
+	# 现全部改读活持有者（hud_data 消费键见 377-505）。
 	var st: Dictionary = {
-		"mode": "recon",
+		"mode": str(_mf_state.get("mode", "recon")),
 		"player": {
 			"x": _fc_st["pos"].x, "y": _fc_st["pos"].y, "z": _fc_st["pos"].z,
 			"vx": _fc_st["vel"].x, "vy": _fc_st["vel"].y, "vz": _fc_st["vel"].z,
@@ -1669,13 +1679,40 @@ func _hud_snapshot() -> Dictionary:
 			"hp": p.get("hp", 100.0), "hpMax": p.get("hpMax", 100.0),
 			"shield": p.get("shield", 50.0), "shieldMax": p.get("shieldMax", 50.0),
 			"msl": p.get("msl", 0), "mslRegen": p.get("msl_regen", 0.0),
-			"gunHeat": 0.0, "gunHot": false,
-			"scanDone": int(_glue.pod.scan_done) if (_glue != null and _glue.pod != null) else 0,
+			"gunHeat": float(p.get("gun_heat", 0.0)), "gunHot": bool(p.get("gun_hot", false)),
+			"jamming": bool(p.get("jamming", false)),
+			"scanDone": int(podst.get("scan_done", 0)),
 			"flareN": p.get("flare_n", 128),
 			"_gLoad": _gload,
 		},
 		"enemies": _combat.st["enemies"],
-		"friendlies": [],
+		"friendlies": _combat.st.get("friendlies", []),
+		"missiles": _combat.st.get("missiles", []),
+		"msl_target": _combat.st.get("msl_target", null),
+		"lock_t": _combat.st.get("lock_t", 0.0),
+		"alt_warn": bool(_fc_st.get("alt_warn", false)),
+		"pod": podst,
+		"texts": _combat.st.get("texts", []),
+		"bg_banshee": _mf_state.get("bg_banshee", null),
+		"banshee_ref": _mf_state.get("banshee_ref", null),
+		"facilities": _combat.st.get("facilities", []),
+		"fake_echoes": _combat.st.get("fake_echoes", []),
+		"wing_cmd": _combat.st.get("wing_cmd", _mf_state.get("wing_cmd", {})),
+		"tgt_cam": _mf_state.get("tgt_cam", null),
+		"yuki": _mf_state.get("yuki", {}),
+		"autorun": _mf_state.get("autorun", {}),
+		"link": _mf_state.get("link", {}),
+		"b4_ent": _mf_state.get("b4_ent", null),
+		"relay": _mf_state.get("relay", {}),
+		"jam_glitch": _mf_state.get("jam_glitch", 0.0),
+		"jam_adapt": _mf_state.get("jam_adapt", 0.0),
+		"jam_lvl": _mf_state.get("jam_lvl", 0.0),
+		"jam_interf": _mf_state.get("jam_interf", 0.0),
+		"data_buf": float(podst.get("data_buf", 0.0)),
+		"data_lost": _mf_state.get("data_lost", 0.0),
+		"uplink": str(_mf_state.get("up_state", "idle")),
+		"faf_zoom_held": bool(_combat.st.get("faf_zoom_held", false)),
+		"gtime": _gtime,
 		"rng_seed": 20261225,
 		"combat_stats": _combat.st.get("combat_stats", {}),
 		"score": int(_mf_state.get("score", 0)),   # 活 score 家在 mf_state（combat st 无写者）

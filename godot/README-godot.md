@@ -2472,3 +2472,21 @@ life 内累积）、p/e bullets 池顶 48/48、flares ≤18、facilities + sam_s
 - **测试**：tests/live_effect_audit_test.gd 六组；修复前 (p) scanDone + (s) SAM salvo FAIL、
   修复后 PASS；53/53 套件绿、--headless --import 零告警、--headless --quit 0。
 - **verdict**：枚举子系统实战效果完整性确认——三层（实例化→驱动→效果）全活。
+
+## 硬编码快照值 + 丢弃返回值系统审计（W-hardcode-audit；接 W-effect-audit b60cd3f）
+- **类 1 硬编码快照值**：_hud_snapshot 此前硬编码 mode="recon"/friendlies=[]/gunHeat 0/gunHot
+  false，并丢弃约 20 个活持有者（missiles/msl_target/lock_t/alt_warn/pod/texts/bg_banshee/
+  banshee_ref/facilities/fake_echoes/wing_cmd/tgt_cam/yuki/autorun/link/b4_ent/relay/jam_*/
+  data_buf/data_lost/uplink/faf_zoom_held/gtime）→ 依赖它们的 HUD 字段全惰性（模式横幅/友机 blip/
+  枪热条/导弹+锁定警告/吊舱面板/yuki+autorun+link+relay 指示/jam 噪声/uplink/zoom）。
+  修复：快照全改读活持有者（main 1666-1722）。gunHeat/gunHot 上游本为 vestigial（6756 仅衰减、
+  gunHot 永不置 true）→ 读持有者保持 parity，记录在案。源级惰性持有者记录（本类范围外）：
+  relay.dist/up_state/data_lost/jam_glitch 无活写者（link 状态机未移植；jammed 镜像经 env 活）。
+- **类 2 丢弃返回值**：(i) glue 丢弃 update_ciws 事件 → radio 现消费 → comm "BANSHEE CIWS
+  ACTIVE"（上游 10079）；(ii) main 丢弃 update_env ev.sfx → EMP 警告音现播；(iii) update_fac_bullets
+  player_hits 玩家 hp 无写者 → 设施弹玩家命中现扣血（上游 hurtPlayer 溅射 1980：hp -= 12*diff_mul、
+  inv 0.6）。良性丢弃记录在案：update_ciws_bullets hits 经 dying 边沿自传播（kill marks 自动）；
+  update_sam_sites events.fx 无视觉 fx 层（设计）；tick_gun bool 经弹体轮询消费。
+- **测试**：tests/snapshot_discard_test.gd 八组（mode 横幅/friendlies→radar/warn+lock/pod/yuki/
+  设施弹扣血/CIWS comm/EMP sfx）；修复前 8 FAIL、修复后 PASS；54/54 套件绿。
+- **verdict**：修复后此类 robust——快照字段全读活持有者、跨模块返回值全消费或记录良性。

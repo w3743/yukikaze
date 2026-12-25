@@ -272,9 +272,14 @@ func tick(dt: float, held: Dictionary, just: Dictionary, flight_st: Dictionary) 
 	# W-sub：CIWS 炮塔 + 设施弹活驱动（recon 相位；faf 相位由 update_faf_world 驱动，
 	# 双驱动会对同一实体逐帧双倍积分 → faf_active 门控）
 	if not faf_active:
+		var ciws_comm := false
 		for c_v in ciws_ents:
-			FacilitiesCls.update_ciws(c_v, dt, combat_st)
+			var cev: Dictionary = FacilitiesCls.update_ciws(c_v, dt, combat_st)
+			if bool(cev.get("radio", false)):
+				ciws_comm = true
 		FacilitiesCls.update_fac_bullets(dt, combat_st)
+		if ciws_comm:
+			out["comm"] = ["BANSHEE CIWS ACTIVE / 近防系统接战"]   # 上游 10079 radio.push
 	# W-sub：CIWS 曳光弹移动+命中（两相位均驱动——弹列表独立于 fac_bullets/ciws 驱动门）
 	FacilitiesCls.update_ciws_bullets(dt, combat_st)
 	# W3：kill mark 生产 + 寿命推进 + 过期清理（上游 8980 t>2）

@@ -330,6 +330,11 @@ static func update_fac_bullets(dt: float, st: Dictionary) -> Dictionary:
 			if dx * dx + dy * dy + dz * dz < 130.0 * 130.0:
 				b.alive = false
 				fac_bullets.remove_at(i)
+				# W-hardcode-audit：上游 facBullets 玩家命中 → hurtPlayer 溅射（1980）——
+				# 此前 player_hits 事件返回但玩家 hp 无写者（丢弃返回值类）
+				var plr: Dictionary = st.get("player", {})
+				plr["hp"] = float(plr.get("hp", 100.0)) - 12.0 * float(st.get("diff_mul", 1.0))
+				plr["inv"] = 0.6
 				events.player_hits.append({ "x": float(b.x), "y": float(b.y), "z": float(b.z), "scale": 1.1 })
 				continue
 		if bool(b.get("tgtJam", false)):
