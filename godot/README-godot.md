@@ -19,7 +19,8 @@ Three.js 网页游戏《自制游戏》(yukikaze) 的 Godot 4 移植工程。本
   7dc534f 扩展变异电池、+mouse_binding_test 106be95 鼠标轴接线、+live_input_routing_test
   2a18640 活输入路由补全、+soak_test 8790178 长会话泄漏、+title_ui_test 727a12d 标题活路由、
   +game_flow_test 2b3639e UX 流程缝、+combinatorial_probe_test 跨系统组合探针、
-  +end_state_test 1d5d89a 终态/完成/重启流）；scene_test 34 断言（TL-baseline/TL-low/
+  +end_state_test 1d5d89a 终态/完成/重启流、+dual_holder_test c84e010 双持有者审计）；
+  scene_test 34 断言（TL-baseline/TL-low/
   TL-low-em 997b506、T25 分辨率选择器 df8a4fd、T26 Windows-UX 8481b4a、T27/T28 玩法接线
   缺口 3e6908f、T29/T30 活状态形状审计 fc0c4b6、T31+ 复验断言 0c6b4d2、T33 多模式连续
   会话 13861c6、T34 钩子门控审计 96068bb）；严格平价参考 gen_ref2/3/4
@@ -54,7 +55,7 @@ Three.js 网页游戏《自制游戏》(yukikaze) 的 Godot 4 移植工程。本
   `SMOKE_MODE=gameplay node tools/smoke.js`；`node tools/input-probe.js`。
 - Godot 并行套件循环（CI godot job，4c59863）：xargs -P 4 遍历 godot/tests/*_test.gd，
   每实例独立 XDG_DATA_HOME 隔离，单套件 timeout 240，`SUITE <name> rc= duration=` 摘要行，
-  任一非零 → 作业 exit 1。本地 48 套件墙时：并行 ~13-31 s vs 串行 ~34 s。
+  任一非零 → 作业 exit 1。本地 49 套件墙时：并行 ~13-31 s vs 串行 ~34 s。
 - 单套件：`godot_console.exe --headless --path godot -s tests/<name>.gd`。
 - `--headless --quit --path godot` exit 0；`--headless --import` 零告警。
 
@@ -1727,7 +1728,7 @@ detail_hidden——跳过外羽流+马赫环）、剔除 20km→15km（远端实
 - **隔离机制（实证）**：Godot 4.8 CLI 无 --userdir 旗标（--help 实证）；Linux userdir 走
   XDG_DATA_HOME → 每实例独立 /tmp/gud-<suite>。项目 .godot 导入缓存为只读共享（--import
   步骤先行构建；-s 运行只读消费）——本地 N=4 三轮全绿无 stomp/无误判。
-- **墙时**：[整合修正] 串行 34s / 并行 7-12s 为 29 套件时实测；当前 48 套件并行 ~13-31 s；
+- **墙时**：[整合修正] 串行 34s / 并行 7-12s 为 29 套件时实测；当前 49 套件并行 ~13-31 s；
   CI godot job 全作业（含下载+sha512+导入+并行套件）实测 21 s（run 51746829423）。
 - **flake**：并行 N=4 三轮 + 编码验证轮全绿——历史 scene_test 负载 flake 未在 N=4 复现，
   无需序列化或容差调整（记录为观察结论）。
