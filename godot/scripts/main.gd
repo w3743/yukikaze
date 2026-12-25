@@ -879,6 +879,11 @@ func _spawn_support(what: String) -> void:
 			add_child(_awacs_node)
 			if _glue != null:
 				_glue.register_visual(_awacs_node)
+	elif what == "bg_banshee":
+		# W-link-state：中继舰剪影（上游 spawnBgBanshee）——relay.dist/bearing 持有者
+		if _mf_state.get("bg_banshee", null) == null:
+			_mf_state["bg_banshee"] = {
+				"x": pp.x + 9000.0, "y": 700.0, "z": pp.z + 6000.0, "alive": true}
 	elif what == "b4":
 		if _b4_node == null:
 			_b4_node = B4ModelCls.build_b4()
@@ -913,7 +918,7 @@ func _consume_mf_events() -> void:
 func _setup_glue() -> void:
 	_glue = IntegrationGlue.new()
 	_glue.start_recon(_combat.st)
-	_glue.mf = _mf_state
+	_glue.mf = _mf_state          # W-link-state：data link 状态机写 mf 持有者
 	# W10/W11/W14：相机模式 / 教程 / 触摸 实例
 	_photo = PhotoObsCls.new()
 	_photo.reset_for_game()
@@ -983,7 +988,12 @@ func _on_scan_confirm(gt: Dictionary) -> void:
 		var rd: Dictionary = intel.get("radio", {})
 		if not rd.is_empty():
 			_push_comm(str(rd.get("callsign", "WSO")), str(rd.get("text", "")), str(rd.get("kind", "chat")))
-	_mf_state["score"] = int(_mf_state.get("score", 0)) + int(intel.get("score_add", 0))
+		_mf_state["score"] = int(_mf_state.get("score", 0)) + int(intel.get("score_add", 0))
+		# W-link-state：scan-confirm 适应值（上游 7162/7180：jam +6 / else +2）
+		var _jam_scan := str(intel.get("type", "")) == "jam" or \
+				str(intel.get("label", "")).contains("JAM")
+		_mf_state["jam_adapt"] = minf(100.0,
+				float(_mf_state.get("jam_adapt", 0.0)) + (6.0 if _jam_scan else 2.0))
 	print("[demo4] SCAN CONFIRM ", str(intel.get("label", "")), " score+", int(intel.get("score_add", 0)))
 	# 活玩法修复：shot-hook 的 quit 泄漏进普通对局——首确认即退出进程。
 	# 仅 shot/demo 上下文退出；普通对局确认后继续游戏。
@@ -1305,11 +1315,18 @@ func _step_flight(delta: float) -> void:
 		_combat.tick(delta, _fc_st, held, just)
 		_p2d_post_tick(delta, held, just, prev_agl)
 	if _glue != null:
+		var lnodes_sync: Dictionary = {
+			"awacs": _awacs_node.global_position if _awacs_node != null else null,
+			"b4": _b4_node.global_position if _b4_node != null else null,
+		}
+		_mf_state["link_nodes"] = lnodes_sync
 		var gt: Dictionary = _glue.tick(delta, held, just, _fc_st)
 		_on_scan_confirm(gt)
-		# W-hardcode-audit：glue ciws/sam 无线电事件消费（此前 update_ciws 返回被丢弃）
+		# W-hardcode-audit：glue ciws/sam/link 无线电事件消费（dict 形状）
 		for c_v in gt.get("comm", []):
-			_push_comm("BANSHEE", str(c_v), "info")
+			var cd: Dictionary = c_v
+			_push_comm(str(cd.get("callsign", "BANSHEE")), str(cd.get("text", "")),
+					str(cd.get("kind", "info")))
 	if _demo == 4:
 		_demo4_script(delta)
 	_player.global_position = _fc_st["pos"]
@@ -1560,6 +1577,10 @@ func _p2d_post_tick(delta: float, held: Dictionary, just: Dictionary, prev_agl: 
 		for kj_v in fe.get("kills", []):
 			var kj: Dictionary = kj_v
 			_mf_state["score"] = int(_mf_state.get("score", 0)) + int(kj.get("score", 500))
+			# W-link-state：jam 击落适应值 +5（上游 9362）
+			if str(kj.get("ai", "")) == "jam":
+				_mf_state["jam_adapt"] = minf(100.0,
+						float(_mf_state.get("jam_adapt", 0.0)) + 5.0)
 		if _af_root != null:
 			AirfieldModelCls.update_airfield(delta, _af_root)
 	# ---- W7：女妖 tick（banshee_model 未落地 → 占位盒随动）----
@@ -1708,7 +1729,7 @@ func _hud_snapshot() -> Dictionary:
 		"jam_adapt": _mf_state.get("jam_adapt", 0.0),
 		"jam_lvl": _mf_state.get("jam_lvl", 0.0),
 		"jam_interf": _mf_state.get("jam_interf", 0.0),
-		"data_buf": float(podst.get("data_buf", 0.0)),
+		"data_buf": float(_mf_state.get("data_buf", 0.0)),   # W-link-state：mf 消费后持有者
 		"data_lost": _mf_state.get("data_lost", 0.0),
 		"uplink": str(_mf_state.get("up_state", "idle")),
 		"faf_zoom_held": bool(_combat.st.get("faf_zoom_held", false)),

@@ -13,6 +13,9 @@ const BSC_PART_SCALE := 1.5   # banshee PART_SCALE（weapons 镜像 callable 用
 const WorldTextsCls := preload("res://scripts/game/world_texts.gd")
 const TerrainCls := preload("res://scripts/flight/terrain.gd")
 const WorldWrapCls := preload("res://scripts/world/world_wrap.gd")
+const DataLinkCls := preload("res://scripts/game/data_link.gd")
+const LockSysCls := preload("res://scripts/combat/lock_system.gd")
+const SpawnSystemCls := preload("res://scripts/ai/spawn_system.gd")
 
 var pod = null                    # PodScan 实例
 var fac_data: Dictionary = {}
@@ -196,7 +199,8 @@ func _produce_kill_marks(st: Dictionary) -> void:
 		if ed > 0.0 and pd <= 0.0:
 			marks.append({"id": int(e.get("id", i)), "x": float(e.get("x", 0.0)),
 				"y": float(e.get("y", 0.0)), "z": float(e.get("z", 0.0)),
-				"t": 0.0, "label": "KILL", "life": 2.0})
+				"t": 0.0, "label": "KILL", "life": 2.0,
+				"ai": str(e.get("ai", ""))})   # W-link-state：jam 击落适应值判别
 			# G1/W12：上游 addText3D 击坠位——世界锚定得分浮字
 			WorldTextsCls.produce_world_text(st, float(e.get("x", 0.0)),
 				float(e.get("y", 0.0)), float(e.get("z", 0.0)),
@@ -279,9 +283,56 @@ func tick(dt: float, held: Dictionary, just: Dictionary, flight_st: Dictionary) 
 				ciws_comm = true
 		FacilitiesCls.update_fac_bullets(dt, combat_st)
 		if ciws_comm:
-			out["comm"] = ["BANSHEE CIWS ACTIVE / 近防系统接战"]   # 上游 10079 radio.push
+			var lcomm0: Array = out.get("comm", [])
+			lcomm0.append({"callsign": "BANSHEE", "text": "BANSHEE CIWS ACTIVE / 近防系统接战",
+					"kind": "info"})   # 上游 10079 radio.push
+			out["comm"] = lcomm0
 	# W-sub：CIWS 曳光弹移动+命中（两相位均驱动——弹列表独立于 fac_bullets/ciws 驱动门）
 	FacilitiesCls.update_ciws_bullets(dt, combat_st)
+	# W-link-state：数据链/中继/JAM ewar 活驱动（上游 12443-12444 playing 块）
+	if mf != null:
+		# W-link-state：上游 dataBuf 单全局 → pod 持有者镜像入 mf（link 消费后回写 pod）
+		if pod != null:
+			mf["data_buf"] = float(pod.data_buf)
+			mf["data_lost"] = int(pod.data_lost)
+		var cpl: Dictionary = combat_st.get("player", {})
+		var ppos := Vector3(float(cpl.get("x", 0.0)), float(cpl.get("y", 0.0)),
+				float(cpl.get("z", 0.0)))
+		var lnodes: Dictionary = mf.get("link_nodes", {})
+		var bgv: Variant = mf.get("bg_banshee", null)
+		var ban_pos: Variant = null
+		if bgv != null:
+			var bgd: Dictionary = bgv
+			ban_pos = Vector3(float(bgd.get("x", 0.0)), float(bgd.get("y", 0.0)),
+					float(bgd.get("z", 0.0)))
+		var ewn: bool = LockSysCls.ew_near_player(combat_st)
+		var dlev: Array = DataLinkCls.update_data_link(mf, combat_st, ppos,
+				lnodes.get("awacs", null), lnodes.get("b4", null), ban_pos,
+				bool(cpl.get("jamming", false)), ewn, dt)
+		var rlev: Array = DataLinkCls.update_relay(mf, combat_st, ppos, dt,
+				bool(combat_st.get("banshee_mode", false)))
+		var ewev: Array = DataLinkCls.update_jam_ewar(mf, combat_st, ppos, dt)
+		var lcomm: Array = out.get("comm", [])
+		for ev_l in dlev:
+			var el: Dictionary = ev_l
+			lcomm.append({"callsign": str(el.get("callsign", "WSO")),
+					"text": str(el.get("text", "")), "kind": str(el.get("kind", "info"))})
+		for ev_r in rlev:
+			var er: Dictionary = ev_r
+			if str(er.get("kind", "")) == "siege":
+				for k in range(int(er.get("n", 2))):
+					var ang := 0.9 + 2.1 * float(k)
+					SpawnSystemCls.spawn_jam(combat_st, "diamond",
+							ppos.x + cos(ang) * 1800.0, 700.0, ppos.z + sin(ang) * 1800.0)
+				lcomm.append({"callsign": "AWACS 预警机",
+						"text": "JAM 编队正在围攻中继舰，下方交火！", "kind": "warn"})
+		for ev_e in ewev:
+			var ee: Dictionary = ev_e
+			lcomm.append({"callsign": str(ee.get("callsign", "WSO")),
+					"text": str(ee.get("text", "")), "kind": str(ee.get("kind", "info"))})
+		out["comm"] = lcomm
+		if pod != null:
+			pod.data_buf = float(mf.get("data_buf", 0.0))
 	# W3：kill mark 生产 + 寿命推进 + 过期清理（上游 8980 t>2）
 	_produce_kill_marks(combat_st)
 	var marks: Array = combat_st["kill_marks"]

@@ -2490,3 +2490,23 @@ life 内累积）、p/e bullets 池顶 48/48、flares ≤18、facilities + sam_s
 - **测试**：tests/snapshot_discard_test.gd 八组（mode 横幅/friendlies→radar/warn+lock/pod/yuki/
   设施弹扣血/CIWS comm/EMP sfx）；修复前 8 FAIL、修复后 PASS；54/54 套件绿。
 - **verdict**：修复后此类 robust——快照字段全读活持有者、跨模块返回值全消费或记录良性。
+
+## 数据链/中继/JAM ewar 状态机移植（W-link-state；接 W-hardcode-audit f353a17 注记）
+- **调查结论：真缺口（非故意）**。上游 updateDataLink 7781-7851 驱动 link{dAwacs,dB4,
+  dBanshee,jammed,state(DIRECT/RELAY/LOST/BUFFER/COMPLETE),node,relay_t,ok_t,lost_t,sig,
+  penalty} + up_state + dataBuf 消耗（upGain=120+upT·40 入 score）+ 跃迁无线电；updateRelay
+  7853-7880 驱动 relay{dist,bearing}（中继舰=bgBanshee）+ 围攻周期（JAM×2 spawn + 警告）；
+  updateJamEwar 7624-7645 驱动 jam_interf/jam_glitch 周期 + 适应等级。调用点 12443-44（playing）。
+  影响 HUD（link/uplink/buffer/lost/noise/glitch/relay 指示）与玩法（upGain score、spawn_system
+  1193 director FAF 支援惩罚 link_penalty、围攻 spawn）。移植中这些持有者全无写者 → 真惰性。
+- **移植（最小忠实）**：新 scripts/game/data_link.gd（三静态函数，上游常数/分支逐条镜像）；
+  glue tick 驱动（mf 持有者 + pod data_buf 桥接镜像/回写 + 围攻 spawn_jam×2 + comm dict 事件）；
+  main：link_nodes 镜像（awacs/b4 视觉位置）、bg_banshee spawn case（中继舰剪影）、
+  jam_adapt 写者（scan-confirm +6 jam/+2 else、jam 击落 +5 经 kill-mark ai 字段）、
+  _hud_snapshot data_buf/data_lost 改读消费后 mf 持有者、_glue.mf = _mf_state（recon）。
+- **其他 out-of-class 惰性持有者核查**：ew_near 活（lock_system.ew_near_player 供 up_rate_mul）；
+  alt_warn 活（flight_control 125）；jam_adapt/jam_lvl/jam_interf 活（ewar）；up_state/relay 活。
+  mask{agl,mask} 与 ai_dbg：**上游本即 vestigial**（11712 读、上游无写者）→ parity，记录为故意。
+- **测试**：tests/link_state_test.gd 五组（RELAY→B4→uploading→缓冲消耗 / link_penalty /
+  relay node+dist / jam_glitch 周期 / 围攻 spawn）；修复前 6 FAIL、修复后 PASS；55/55 套件绿。
+- **verdict**：link/relay/ewar 状态机为真缺口且已最小忠实移植；其余注记惰性持有者或活或上游 vestigial。
