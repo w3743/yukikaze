@@ -17,7 +17,7 @@
 
 按「引擎改用 godot」指令移植的完整可玩版本：**Godot 4.8-stable**、Windows 优先
 （用户机器为 ARM64 Windows，另有 x64 交付物）。标题 → 三模式闭环、HUD / 音频 /
-视觉模型 / 触摸 / 暂停 / 教程全集成；60 个 headless 测试套件全绿；严格平价子系统
+视觉模型 / 触摸 / 暂停 / 教程全集成；64 个 headless 测试套件全绿；严格平价子系统
 （武器制导 / 敌机 AI / HUD / 无线电 / 飞行控制 / 世界回绕）带生成参考 + 回放测试。
 完整阶段账本 / 4.8 工具链怪癖 / 偏差索引见 **`godot/README-godot.md`**。
 
@@ -82,7 +82,7 @@ C:\pinoeer\tools\godot\godot_console.exe --headless --path godot --export-debug 
 C:\pinoeer\tools\godot\godot_console.exe --headless --path godot -s tests\<name>_test.gd
 ```
 
-当前 **60 个**套件（`godot/tests/*_test.gd`）全绿：input / terrain / flight /
+当前 **64 个**套件（`godot/tests/*_test.gd`）全绿：input / terrain / flight /
 flight_control / model / weapons / weapons_parity / enemy_ai / enemy_lod /
 enemy_manager / enemy_parity / spawn / radio / radio_parity / hud_data / hud_panel /
 hud_parity / facilities / facility_cull / mission_flow / faf_mode / env_events /
@@ -95,7 +95,7 @@ live_input_routing（2a18640 活输入路由补全，死键单源接线断言）
 soak（8790178 长会话泄漏验证）/ title_ui（727a12d 标题活路由）/
 game_flow（2b3639e UX 流程缝）/ combinatorial_probe（跨系统组合探针，六组合）/
 end_state（1d5d89a 终态/完成/重启流）/ dual_holder（c84e010 双持有者审计）/ load_stress（74af396 高负载稳定性）/ presentation_liveness（9d1c2ea 呈现层活体）/ subsystem_liveness（f67f4a1 子系统活性）/
-  ciws_env_effect（c0617b7 三子系统效果链）/ live_effect_audit（b60cd3f 全子系统效果链审计）/ snapshot_discard（f353a17 硬编码/丢弃审计）/ link_state（b199cdd link/relay/ewar 状态机）/ data_link_parity（2a53541 数据链严格平价）。
+  ciws_env_effect（c0617b7 三子系统效果链）/ live_effect_audit（b60cd3f 全子系统效果链审计）/ snapshot_discard（f353a17 硬编码/丢弃审计）/ link_state（b199cdd link/relay/ewar 状态机）/ data_link_parity（2a53541 数据链严格平价）/ longrun_stability（350c54e 长时程稳定性）/ chase_camera+keymap_cross（6fb7bed 覆盖缺口 1+6）/ terrain_mesh+opts_persistence+world_wrap_visual+rescue_live（f602a87 覆盖缺口 2-5）。
 CI（`.github/workflows/ci.yml`）跑结构校验 + 冒烟 + 套件门禁。
 
 ---
@@ -111,7 +111,7 @@ CI（`.github/workflows/ci.yml`）跑结构校验 + 冒烟 + 套件门禁。
 │   ├── icon.svg                # 程序化窗口图标（零外部资产）
 │   ├── export_presets.cfg      # Windows Desktop / Windows ARM64 / Linux / Android 预设
 │   ├── README-godot.md         # 移植阶段账本 / 4.8 工具链怪癖 / 偏差记录 / Windows+MOBILE 节
-│   ├── scenes/ scripts/ shaders/ tests/   # tests/ = 57 个 headless 套件
+│   ├── scenes/ scripts/ shaders/ tests/   # tests/ = 64 个 headless 套件
 │   └── build/                  # 导出产物（gitignore）：windows/ android/
 ├── tools/                      # 质量门禁脚本（check.js / smoke.js / input-probe.js，Node）
 ├── assets/                     # README 截图（不参与页面运行）
