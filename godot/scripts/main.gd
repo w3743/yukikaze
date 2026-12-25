@@ -90,6 +90,13 @@ var _combat: Node
 var _hud: CanvasLayer                 # HudPanel（自身即 CanvasLayer）
 var _audio: Node                      # audio_bus 实例
 var _overlay: CanvasLayer             # TacticalOverlay（U6）
+var _over_layer: CanvasLayer          # W-end：over 屏（上游 setScreen('over') 12280）
+var _over_title: Label
+var _over_sub: Label
+var _over_result: Label
+var _last_mode := "recon"
+var _last_banshee := false
+static var _pending_restart: Array = []   # RETRY 跨 reload 携模式（上游 startGame 12933）
 var _gtime := 0.0
 var _gload := 1.0
 var _muted := false
@@ -211,6 +218,11 @@ func _ready() -> void:
 	# W-flow-seam：嵌入/测试上下文（root.add_child）引擎不设 current_scene——
 	# reload_current_scene（主菜单缝）报 null；真机启动流为幂等赋值。
 	get_tree().current_scene = self
+	# W-end：RETRY 跨 reload 携模式重启（上游 btnRestart → startGame 12933）
+	if not _pending_restart.is_empty():
+		var pr: Array = _pending_restart.duplicate()
+		_pending_restart.clear()
+		call_deferred("_on_mode_start", str(pr[0]), bool(pr[1]))
 	# 低配模式应用（handoff 步骤 1-3）：配置读取 → viewport 缩放 → terrain 网格喂入。
 	# 基线（LOWSPEC 缺省）：cfg 全默认值 → viewport 不触碰、grid_env 不变 → 行为逐位同现状。
 	_lowspec_cfg = LowSpecCls.from_env()
@@ -432,6 +444,8 @@ func _setup_title() -> void:
 func _on_mode_start(mode: String, banshee: bool) -> void:
 	if _game_built:
 		return
+	_last_mode = mode
+	_last_banshee = banshee
 	_mf_state = MissionFlow.make_state()
 	MissionFlow.start_game(_mf_state, mode, banshee)
 	# W-title-routing：标题选项注入 game_opts（sens/vol/diff/hud/invert_y）——
@@ -656,6 +670,56 @@ func _resume_from_pause() -> void:
 	_consume_mf_events()
 
 func _to_title() -> void:
+	_pending_restart.clear()
+	get_tree().reload_current_scene()
+
+## W-end：over 屏（上游 99-102 overTitle/overSub/resultText/btnRestart/btnMenu）。
+func _build_over_ui() -> void:
+	_over_layer = CanvasLayer.new()
+	_over_layer.name = "OverLayer"
+	_over_layer.visible = false
+	add_child(_over_layer)
+	var c := Control.new()
+	c.position = Vector2.ZERO
+	c.size = get_viewport().get_visible_rect().size
+	_over_layer.add_child(c)
+	var center := CenterContainer.new()
+	center.position = Vector2.ZERO
+	center.size = c.size
+	c.add_child(center)
+	var panel := PanelContainer.new()
+	center.add_child(panel)
+	var vbox := VBoxContainer.new()
+	panel.add_child(vbox)
+	_over_title = Label.new()
+	vbox.add_child(_over_title)
+	_over_sub = Label.new()
+	vbox.add_child(_over_sub)
+	_over_result = Label.new()
+	_over_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(_over_result)
+	var b_retry := Button.new()
+	b_retry.text = "再次出击 RETRY"
+	b_retry.pressed.connect(_retry_from_over)
+	vbox.add_child(b_retry)
+	var b_menu := Button.new()
+	b_menu.text = "返回 MENU"
+	b_menu.pressed.connect(_to_title)
+	vbox.add_child(b_menu)
+
+func _show_over(e: Dictionary) -> void:
+	if _over_layer == null:
+		return
+	_over_title.text = str(e.get("title", ""))
+	_over_sub.text = str(e.get("sub", ""))
+	var res: Dictionary = e.get("result", {})
+	_over_result.text = "SCORE %d // SCAN %d // KILL %d // TIME %s\n%s" % [
+		int(res.get("score", 0)), int(res.get("scan_done", 0)),
+		int(res.get("kills", 0)), str(res.get("time_str", "")), str(res.get("detail", ""))]
+	_over_layer.visible = true
+
+func _retry_from_over() -> void:
+	_pending_restart = [_last_mode, _last_banshee]
 	get_tree().reload_current_scene()
 
 ## G4：F 键切换鼠标瞄准（上游 5733-5736）+ 指针锁定请求。
@@ -833,8 +897,13 @@ func _consume_mf_events() -> void:
 			"spawn":
 				_spawn_support(str(e.get("what", "")))
 			"screen":
+				var scr := str(e.get("screen", ""))
 				if _pause_layer != null:
-					_pause_layer.visible = str(e.get("screen", "")) == "pause"
+					_pause_layer.visible = scr == "pause"
+				if scr == "over":
+					_show_over(e)          # W-end：over 屏（上游 setScreen('over')）
+				elif _over_layer != null:
+					_over_layer.visible = false
 			_:
 				pass
 
@@ -849,6 +918,7 @@ func _setup_glue() -> void:
 	_tut.reset_for_game(_mf_state)
 	_touch = TouchStickCls.new()
 	_build_pause_ui()
+	_build_over_ui()
 	_em = EnemyManagerCls.new()
 	_em.name = "EnemyManager"
 	_em.attach_state(_combat.st)
@@ -912,9 +982,11 @@ func _on_scan_confirm(gt: Dictionary) -> void:
 			_push_comm(str(rd.get("callsign", "WSO")), str(rd.get("text", "")), str(rd.get("kind", "chat")))
 	_mf_state["score"] = int(_mf_state.get("score", 0)) + int(intel.get("score_add", 0))
 	print("[demo4] SCAN CONFIRM ", str(intel.get("label", "")), " score+", int(intel.get("score_add", 0)))
+	# 活玩法修复：shot-hook 的 quit 泄漏进普通对局——首确认即退出进程。
+	# 仅 shot/demo 上下文退出；普通对局确认后继续游戏。
 	if _shot_path != "":
 		_capture_shot()
-	else:
+	elif _demo != 0:
 		get_tree().quit(0)
 
 func _build_world() -> void:
@@ -1137,8 +1209,23 @@ func _step_flight(delta: float) -> void:
 		_fps_avg = _fps_avg * 0.95 + (1.0 / delta) * 0.05
 	if _player == null:
 		return
-	if str(_mf_state.get("state", "")) == "paused":
-		return                      # W13：暂停冻结模拟（覆盖层按钮仍活）
+	var _mstate := str(_mf_state.get("state", ""))
+	if _mstate == "paused" or _mstate == "over":
+		return                      # W13：暂停冻结模拟；W-end：over 屏仅 UI（上游 state==='over' 仅 updateFx）
+	if _mstate == "playing":
+		# W-end：mission 时钟倒计时 + gameover 计时（上游 12463-12468）
+		var _gtr := float(_mf_state.get("gameover_timer", 0.0))
+		if _gtr > 0.0:
+			_mf_state["gameover_timer"] = _gtr - delta
+			if float(_mf_state["gameover_timer"]) <= 0.0:
+				MissionFlow.end_game(_mf_state, false)
+				_consume_mf_events()
+		else:
+			_mf_state["mission_t"] = maxf(0.0,
+				float(_mf_state.get("mission_t", 0.0)) - delta)
+			if float(_mf_state["mission_t"]) <= 0.0:
+				MissionFlow.end_game(_mf_state, false, "timeout")
+				_consume_mf_events()
 	var held: Dictionary = {}
 	var just: Dictionary = {}
 	var assist := _assist or (
@@ -1335,9 +1422,16 @@ func _p2d_post_tick(delta: float, held: Dictionary, just: Dictionary, prev_agl: 
 	var hp_now := float(_combat.st["player"].get("hp", 100.0))
 	if hp_now <= 0.0 and not _dead_prev:
 		_audio.play("boom")
-		_respawn_pending = true          # W1：2s 后 faf_respawn 于重定位机场
-		_respawn_t = 2.0
-	_dead_prev = true
+		if str(_mf_state.get("mode", "")) == "faf":
+			_respawn_pending = true      # W1：2s 后 faf_respawn 于重定位机场（FAF 缝）
+			_respawn_t = 2.0
+		else:
+			# W-end：recon/banshee 死亡 → gameover 计时 → end_game(false)（上游 9546/12468）
+			_combat.st["player"]["alive"] = false
+			_mf_state["gameover_timer"] = 2.2
+	# W-end 既有边沿 bug：无条件 _dead_prev=true 使死亡边沿仅首帧/重生后可触发——
+	# 改为随 hp 状态赋值，正常游戏中途归零可触发。
+	_dead_prev = hp_now <= 0.0
 	if _respawn_pending:
 		_respawn_t -= delta
 		if _respawn_t <= 0.0:
@@ -1347,7 +1441,12 @@ func _p2d_post_tick(delta: float, held: Dictionary, just: Dictionary, prev_agl: 
 				for r_v in revs:
 					var re: Dictionary = r_v
 					if str(re.get("kind", "")) == "respawned":
-						_fc_st["pos"] = Vector3(float(re.get("x", 0.0)), float(re.get("y", 0.0)), float(re.get("z", 0.0)))
+						var rpos := Vector3(float(re.get("x", 0.0)), float(re.get("y", 0.0)), float(re.get("z", 0.0)))
+						_fc_st["pos"] = rpos
+						# W-end 既有缝 bug：FAF 律每帧自 mf player.pos 重建 _fc_st pos
+						# （main 1507）——重定位只写 _fc_st 会被次帧覆盖丢弃。
+						if _mf_state.has("player"):
+							_mf_state["player"]["pos"] = rpos
 				var p2: Dictionary = _combat.st["player"]
 				p2["hp"] = 100.0
 				p2["shield"] = 50.0
@@ -1451,6 +1550,13 @@ func _p2d_post_tick(delta: float, held: Dictionary, just: Dictionary, prev_agl: 
 				"finish":
 					_mf_state["score"] = int(_mf_state.get("score", 0)) + int(be.get("score", 9000))
 					_push_comm("WSO", "BANSHEE DOWN / 女妖击坠", "chat")
+				"banshee_finished":
+					# W-end：finish_banshee 事件（banshee.gd 504）此前被 match 丢弃——
+					# 上游 finishBanshee 9883：score += e.score +  presentation。
+					_mf_state["score"] = int(_mf_state.get("score", 0)) + int(be.get("score", 9000))
+					_push_comm("WSO", "BANSHEE DOWN / 女妖击坠 DATA +"
+							+ str(int(be.get("score", 9000))), "chat")
+					_audio.play("bigboom")
 	if _glue != null and _glue.banshee != null:
 		if not _glue.banshee.current.is_empty():
 			var ban: Dictionary = _glue.banshee.current

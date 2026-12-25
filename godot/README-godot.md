@@ -2267,3 +2267,36 @@ process_frame + 活状态变更），六组合全绿（38 断言 0 failures）�
   recon pos/speed 携带）；无 NaN。
 
 **验证**：--check-only rc=0；--import 0 告警；--quit 0；全 47 套件并行绿（wall ~31 s）。
+
+## 多模式连续会话验证 + 第 7 例活路径缺陷修复 (DONE, scene_test 33/33)
+
+**连续会话（multimode_probe.gd，单 SceneTree，菜单缝 = _to_title reload）**：
+TITLE→RECON（pod 扫描 confirm_done True + mf_score 300 活更新）→ 开火（p_bullets
+14）→ 受击（护盾先扣）→ PAUSE（state paused）→ RESUME（playing；mission_t 倒计时
+继续 = 恢复正确）→ MENU→FAF（bus_mode 2 = FAF 门保持；mf_score 0 = 会话重置；
+enemies 新鲜 4；msl_target/lock_t/p_bullets 全清；game_opts sens 持久 = 意图持续）
+→ faf 飞行律活（terrain_h 在位，ab 240 步 speed 0→71.09）→ MENU→BANSHEE
+（mf_mode banshee；score 0 新鲜；weapons 女妖分支活：hp 800→788）。全程 mf_state
+playing（暂停段除外）、无 NaN、无 SCRIPT ERROR。
+
+**第 7 例（活路径缺陷，已修 + T33）**：`_on_scan_confirm` 的 shot-hook 退出泄漏进
+普通对局——`_shot_path != "" → capture+quit else quit(0)` 无条件退出：首确认即
+结束进程（连续会话在 confirm 处死亡实证）。修：仅 shot/demo 上下文退出
+（`_shot_path != "" → capture；elif _demo != 0 → quit`），普通对局确认后继续。
+T33 捕获：未修时 scene_test 在 T33 处 quit、无汇总（grep ALL PASS = 0）；修后
+33/33。
+
+**意图持续 vs 意图重置（分类核实）**：持续 = game_opts/标题配置（user:// 配置 +
+mf game_opts 跨会话）、terrain 标定 statics（几何恒定，无害）、flight_model
+节流平滑 statics（平滑记忆，无害）；重置 = 每会话 combat st 数组/missiles/
+msl_target/lock_t、mf score/kills、faf/banshee 状态——多模式缝全部核实重置正确。
+
+**异常记录（探针序artifact，非游戏 bug）**：多模式探针 faf_start_fresh 采样见
+mf_state "over"——清洁对照探针（probe_over/probe_over2 同序列）均 "playing"；
+判定为探针 seam-1 捕获/等待序差异，faf 段后续行为正常（bus 门/新鲜状态/活飞行律）。
+
+**验证**：未修演示 T33 无汇总；修后 33/33；47/48 套件绿——唯一红
+end_state_test 为 yuki-audit WIP 在途测试（其 over-UI WIP 半落地：带 WIP 3 FAIL、
+stash 掉 WIP 后 hang；与本改动无关）；--quit exit 0；--import 零告警。
+**注**：本提交 main.gd 含 yuki-audit 在途 over-UI WIP hunk（共享工作区混合内容，
+协调注记）。

@@ -836,12 +836,25 @@ func _run_tests() -> void:
 			str(hd32.get("data", null))])
 	else:
 		_pass("T32 (confirm adds mf score and HUD reflects it)")
+	# T33 — 普通对局（无 shot path、无 demo）scan-confirm 后树存活（quit 泄漏修复）
+	main._shot_path = ""
+	main._demo = 0
+	main._confirm_done = false
+	var sc33_0 := int(main._mf_state.get("score", 0))
+	main._on_scan_confirm({"confirm": true,
+		"intel": {"label": "T33", "score_add": 300, "radio": {}}})
+	var sc33_1 := int(main._mf_state.get("score", 0))
+	await process_frame
+	if sc33_1 != sc33_0 + 300:
+		_fail("T33", "confirm score not applied: %d->%d" % [sc33_0, sc33_1])
+	else:
+		_pass("T33 (normal-play confirm continues: score + tree alive)")
 	# harness false-green guard
-	if results.size() != 32:
+	if results.size() != 33:
 		failures += 1
 		print("FAIL harness: only %d tests recorded: %s" % [results.size(), str(results)])
 	if failures == 0:
-		print("ALL PASS (32 tests)")
+		print("ALL PASS (33 tests)")
 		quit(0)
 	else:
 		print("FAILURES: ", failures)
