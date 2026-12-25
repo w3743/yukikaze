@@ -2510,3 +2510,22 @@ life 内累积）、p/e bullets 池顶 48/48、flares ≤18、facilities + sam_s
 - **测试**：tests/link_state_test.gd 五组（RELAY→B4→uploading→缓冲消耗 / link_penalty /
   relay node+dist / jam_glitch 周期 / 围攻 spawn）；修复前 6 FAIL、修复后 PASS；55/55 套件绿。
 - **verdict**：link/relay/ewar 状态机为真缺口且已最小忠实移植；其余注记惰性持有者或活或上游 vestigial。
+
+## data_link 严格平价（W-link-parity；接 W-link-state b199cdd）
+- **方法**：tests/parity/gen_ref5.js 从 C:/pinoeer/自制游戏/index.html  brace-match 抽取
+  updateJamEwar 7624 / updateDataLink 7781 / updateRelay 7853 + ewNearPlayer/_d3/clamp/rand，
+  vm sandbox + seeded LCG（987654321）+ 固定 dt 1/60 回放六合成场景（idle / direct /
+  jammed / relay / siege / jamewar）→ data_link_ref.json 逐步 trace（state/node/sig/relayT/
+  okT/lostT/jammed/penalty/三距离/up_state/data_buf/upT/score/relay dist+bearing/
+  siegeCd/jam 四字段/siege 与 radio 计数）。data_link_parity_test.gd 以相同场景/dt 回放
+  data_link.gd，逐律容差 1e-6（ulp 级运算序差异）；状态/节点/计数精确比较。
+- **偏差（json deviations + 测试注释同步）**：
+  1. RNG 流：上游 rand() LCG vs 移植 _rng(st) Godot RandomNumberGenerator → 复位后 cd 值
+     不比对（首周期事件时序精确比对）；
+  2. radio：上游 push+ yukiSay 双记录 vs 移植单事件 → siege/完成上传按上游双记录计数；
+  3. data_buf 持有者镜像（pod ↔ mf 桥接）；
+  4. relay 延迟边界：JS/Godot double 累加末位 ulp 差异 → 移植 RELAY_DELAY 比较带 1e-9
+     epsilon（B4 翻转对齐参考步 83）；node 边界 grace 作 backstop。
+- **结果**：平价测试 PASS；link_state_test PASS；56/56 套件绿；--headless --import 零告警；
+  --headless --quit 0。逐律 delta：状态/节点/延迟/平滑/penalty/upGain/围困/jam 等级全匹配
+  （仅上述记录偏差）。

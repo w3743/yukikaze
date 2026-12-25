@@ -13,6 +13,14 @@ const UP_AWACS_RATE := 18.0
 const UP_BANSHEE_RATE := 10.0
 const UP_RELAY_RATE := 12.0
 
+## 双精度距离/方位（上游 _d3/atan2 为 JS double；Vector3.distance_to 为 float32
+## → parity 测试 ulp 级偏差源）。组件 float() 提升为 double 后逐条双精度运算。
+static func _dist3(a: Vector3, b: Vector3) -> float:
+	var dx := float(a.x) - float(b.x)
+	var dy := float(a.y) - float(b.y)
+	var dz := float(a.z) - float(b.z)
+	return sqrt(dx * dx + dy * dy + dz * dz)
+
 static func _rng(st: Dictionary) -> float:
 	var r: Variant = st.get("rng", null)
 	if r != null:
@@ -24,15 +32,15 @@ static func update_data_link(mf: Dictionary, st: Dictionary, player_pos: Vector3
 		jamming: bool, ew_near: bool, dt: float) -> Array:
 	var events: Array = []
 	var l: Dictionary = mf.get("link", {})
-	var d_awacs := 1e18
+	var d_awacs := 1e9
 	if awacs_pos != null:
-		d_awacs = Vector3(awacs_pos).distance_to(player_pos)
-	var d_b4 := 1e18
+		d_awacs = _dist3(player_pos, Vector3(awacs_pos))
+	var d_b4 := 1e9
 	if b4_pos != null:
-		d_b4 = Vector3(b4_pos).distance_to(player_pos)
-	var d_ban := 1e18
+		d_b4 = _dist3(player_pos, Vector3(b4_pos))
+	var d_ban := 1e9
 	if ban_pos != null:
-		d_ban = Vector3(ban_pos).distance_to(player_pos)
+		d_ban = _dist3(player_pos, Vector3(ban_pos))
 	l["dAwacs"] = d_awacs
 	l["dB4"] = d_b4
 	l["dBanshee"] = d_ban
@@ -56,7 +64,9 @@ static func update_data_link(mf: Dictionary, st: Dictionary, player_pos: Vector3
 	elif relay_ok:
 		state = "RELAY"
 		l["relay_t"] = float(l.get("relay_t", 0.0)) + dt
-		if float(l["relay_t"]) >= RELAY_DELAY:
+		# 偏差：JS/Godot double 累加末位 ulp 差异 → 延迟边界比较带 1e-9 epsilon
+		# （上游 >= 1.4；其余律位精确比对）
+		if float(l["relay_t"]) >= RELAY_DELAY - 1e-9:
 			node = "B4"
 			up_rate = UP_RELAY_RATE
 	else:
@@ -114,7 +124,9 @@ static func update_data_link(mf: Dictionary, st: Dictionary, player_pos: Vector3
 			mf["link_radio_cd"] = 6.0
 			events.append({"callsign": "AWACS 预警机", "text": "直连数据链恢复", "kind": "info"})
 		mf["last_link_state"] = cur_state
-	if float(l.get("sig", 0.0)) < 0.22 and rl_cd <= 0.0 and cur_state != "BUFFER":
+	# 上游 7849-7852：hint 检查读跃迁赋值后的 linkRadioCd（非帧首快照）
+	if float(l.get("sig", 0.0)) < 0.22 and float(mf.get("link_radio_cd", 0.0)) <= 0.0 \
+			and cur_state != "BUFFER":
 		mf["link_radio_cd"] = 10.0
 		events.append({"callsign": "B4 疯姑娘", "text": "信号衰减，正在调整中继位置", "kind": "dim"})
 	return events
@@ -130,14 +142,15 @@ static func update_relay(mf: Dictionary, st: Dictionary, player_pos: Vector3,
 		rl["dist"] = 0.0
 		return events
 	var b: Dictionary = bg
-	var d := Vector3(float(b.get("x", 0.0)), float(b.get("y", 0.0)), float(b.get("z", 0.0))) \
-			- player_pos
-	rl["dist"] = d.length()
+	var bp := Vector3(float(b.get("x", 0.0)), float(b.get("y", 0.0)), float(b.get("z", 0.0)))
+	rl["dist"] = _dist3(bp, player_pos)
 	var f: Vector3 = st.get("f", Vector3(0.0, 0.0, -1.0))
-	var yaw := atan2(f.x, f.z)
+	var yaw := atan2(float(f.x), float(f.z))
 	var fc := cos(yaw)
 	var fs := sin(yaw)
-	rl["bearing"] = atan2(d.x * fc - d.z * fs, d.z * fc + d.x * fs)
+	var ddx := float(bp.x) - float(player_pos.x)
+	var ddz := float(bp.z) - float(player_pos.z)
+	rl["bearing"] = atan2(ddx * fc - ddz * fs, ddz * fc + ddx * fs)
 	rl["siege_cd"] = float(rl.get("siege_cd", 55.0)) - dt
 	if float(rl["siege_cd"]) <= 0.0 and not banshee_mode:
 		rl["siege_cd"] = 70.0 + 40.0 * _rng(st)
