@@ -132,7 +132,9 @@ func _run() -> void:
 		_fail("LS", "NaN/Inf entities: %d" % nan_total)
 	if final_sizes["p_bullets"] > 52 or final_sizes["e_bullets"] > 52:
 		_fail("LS", "bullet pools exploded: %s" % str(final_sizes))
-	if final_sizes["enemies"] > 30 or peak_sizes["missiles"] > 96:
+	#  peak cap 96 → 128: SAM salvo inflow live (b60cd3f) — salvo missiles enter st.missiles,
+	#  observed peak ~102-104; cap still catches explosions (unbounded inflow → 200+).
+	if final_sizes["enemies"] > 30 or peak_sizes["missiles"] > 128:
 		_fail("LS", "entity pools exploded: %s (peak %s)" % [str(final_sizes), str(peak_sizes)])
 	if high_nodes > 4 * maxi(1, base_nodes):
 		_fail("LS", "node count explosion %d vs base %d" % [high_nodes, base_nodes])
