@@ -33,10 +33,15 @@ func _initialize() -> void:
 	var pgodot := _read(GODOT_ROOT + "project.godot")
 	var main_gd := _read(GODOT_ROOT + "scripts/main.gd")
 	var upstream := _read(UPSTREAM_PATH)
-	if pgodot == "" or main_gd == "" or upstream == "":
+	var upstream_live := upstream != ""
+	if pgodot == "" or main_gd == "":
 		print("FAIL: source read empty")
 		quit(1)
 		return
+	if not upstream_live:
+		# CI 检出无上游 Three.js 源（绝对 Windows 路径不存在）：交叉表退化为 Godot 侧断言，
+		# 交叉核对由本地门（上游在位）承载；显式披露而非静默过。
+		print("SKIP cross: upstream source absent (CI checkout); godot-side assertions only")
 	# --- Godot 侧：project.godot [input] action → physical keycodes ---
 	var actions := {}
 	var re := RegEx.new()
@@ -103,7 +108,7 @@ func _initialize() -> void:
 		var src: String = row[3]
 		# 上游 e.code 存在性
 		for uc in up_codes:
-			if not upstream.contains("'" + uc + "'"):
+			if upstream_live and not upstream.contains("'" + uc + "'"):
 				fails += 1
 				print("FAIL cross ", aname, ": upstream e.code '", uc, "' missing")
 		# Godot 物理键存在性（bus 动作查 project.godot；direct 查 main.gd 常量）

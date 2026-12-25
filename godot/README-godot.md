@@ -14,7 +14,7 @@ Three.js 网页游戏《自制游戏》(yukikaze) 的 Godot 4 移植工程。本
   退全屏还原窗口尺寸/位置；全屏中 UI 经 CANVAS_ITEMS stretch 随分辨率缩放）；标题分辨率
   选择器五档 + ConfigFile 持久化（T25）；`YUKIKAZE_LOWSPEC=1` 低配开关。详见下文
   Windows-UX / WINDOWS QoL 节。
-- **测试套件**：57 个 `*_test.gd`（`ls godot/tests/*_test.gd | wc -l` = 57；+window_size_test
+- **测试套件**：60 个 `*_test.gd`（`ls godot/tests/*_test.gd | wc -l` = 60；+window_size_test
   1c752e0、+presentation_interaction_test bf6df24、+boundary_probe_test 2608541 覆盖缺口闭合、
   7dc534f 扩展变异电池、+mouse_binding_test 106be95 鼠标轴接线、+live_input_routing_test
   2a18640 活输入路由补全、+soak_test 8790178 长会话泄漏、+title_ui_test 727a12d 标题活路由、
@@ -2526,7 +2526,7 @@ life 内累积）、p/e bullets 池顶 48/48、flares ≤18、facilities + sam_s
   3. data_buf 持有者镜像（pod ↔ mf 桥接）；
   4. relay 延迟边界：JS/Godot double 累加末位 ulp 差异 → 移植 RELAY_DELAY 比较带 1e-9
      epsilon（B4 翻转对齐参考步 83）；node 边界 grace 作 backstop。
-- **结果**：平价测试 PASS；link_state_test PASS；56/56 套件绿；--headless --import 零告警；
+- **结果**：平价测试 PASS；link_state_test PASS；56/56 套件绿（该轮时点；折叠纠正时点 60/60）；--headless --import 零告警；
   --headless --quit 0。逐律 delta：状态/节点/延迟/平滑/penalty/upGain/围困/jam 等级全匹配
   （仅上述记录偏差）。
 
