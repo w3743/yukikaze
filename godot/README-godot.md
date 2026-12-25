@@ -19,9 +19,9 @@ Three.js 网页游戏《自制游戏》(yukikaze) 的 Godot 4 移植工程。本
   7dc534f 扩展变异电池、+mouse_binding_test 106be95 鼠标轴接线、+live_input_routing_test
   2a18640 活输入路由补全、+soak_test 8790178 长会话泄漏、+title_ui_test 727a12d 标题活路由、
   +game_flow_test 2b3639e UX 流程缝、+combinatorial_probe_test 跨系统组合探针）；scene_test
-  32 断言（TL-baseline/TL-low/TL-low-em 997b506、T25 分辨率选择器 df8a4fd、T26 Windows-UX
+  33 断言（TL-baseline/TL-low/TL-low-em 997b506、T25 分辨率选择器 df8a4fd、T26 Windows-UX
   8481b4a、T27/T28 玩法接线缺口 3e6908f、T29/T30 活状态形状审计 fc0c4b6、T31+ 复验断言
-  0c6b4d2）；严格平价参考 gen_ref2/3/4
+  0c6b4d2、T33 多模式连续会话 13861c6）；严格平价参考 gen_ref2/3/4
   （radio/hud/weapons/enemy-AI 回放）。各历史节的 "N/N green" 为该单元当时计数。
 - **单一当前性能基线**（窗体 RTX Spark N1X；低配 = YUKIKAZE_LOWSPEC=1：content_scale 0.6 +
   terrain grid 65 + cull 15 km + lod_bias 1；vsync off 除注明）：
