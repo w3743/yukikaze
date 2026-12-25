@@ -2350,3 +2350,24 @@ _demo 0 下跑通 title→recon(confirm+score)→pause/resume→faf→banshee �
 **验证**：T34 绿（回归门）；T33 捕获 confirm-quit（未修无汇总）；34/34 scene；
 **48/48 套件全绿**（end_state_test 随 yuki-setup over-UI WIP 落地转绿）；
 --quit exit 0；--import 零告警。
+
+## 双持有者/写覆盖审计（W-dual；接 W-end bug#4 同类）
+- **双持有者地图**（状态 → 持有者 → 权威 → 写路径判定）：
+  1. 玩家位置——recon：`_fc_st`（FlightControl 权威）+ combat st player 镜像（combat 230 每帧自
+     _fc_st 重建）；faf：`mf player.pos`（FAF 律权威）+ `_fc_st` 每帧自其重建（main 1512）+
+     combat 镜像自 fp（main 1509）。写 _fc_st（recon）/写 mf（faf）= 权威 ✓；写对侧镜像 = 次帧丢弃
+     （镜像方向正确，无系统误写）。
+  2. mstick——`faf_state["mstick"]` 与 `mf_state["mstick"]` **同引用别名**（glue 84-85）→ 单持有者 ✓。
+  3. faf 内层键（af_y/af_x/af_z）——faf_enter 拷贝入 mf（glue 80-82）成双份；写者在 faf_state
+     （update_faf_world），mf 副本无读者 → 惰性双份，记录在案（非丢弃 bug）。
+  4. mission_t/score/kills——`mf_state` 权威（main 递减/累加皆 mf）；combat st["score"] 为惰性双份
+     （finish_banshee 写、无读者；HUD 读 mf 快照）→ 记录在案。
+  5. hud_visible / pause / over state——mf 单持有者 + 节点随事件重建 ✓。
+  6. 模式携载——static `_pending_restart` + reload 时 bus clear（2b3639e/1d5d89a）✓。
+- **发现并修复 1 处丢弃写**：世界回绕平移——glue 只平移 `flight_st`（= _fc_st）；FAF 相位
+  `_fc_st` 每帧自 mf player.pos 重建 → 平移次帧被覆盖丢弃（测试实测 mf x 卡 37200、_fc_st
+  振荡 -10800）。修复：glue world_shifted 分支同步平移 `mf player.pos`（权威持有者，glue 278-282）。
+  recon 相位 _fc_st 即权威 → 回绕本就存活（测试组 2 确认）。
+- **测试**：tests/dual_holder_test.gd 两组（faf 回绕双持有者一致+平移存活跨帧；recon 权威+镜像随移）；
+  修复前 2 FAIL，修复后 PASS；49/49 套件绿、--headless --import 零警告、--headless --quit 0。
+- **结论**：除已修复的回绕缝外，双持有者写路径均落权威持有者——该类 robust。

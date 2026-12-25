@@ -275,6 +275,11 @@ func tick(dt: float, held: Dictionary, just: Dictionary, flight_st: Dictionary) 
 			# 否则下一帧 flight→combat 镜像把未平移的 pos 写回玩家，回绕被抹掉。
 			var fp: Vector3 = flight_st["pos"]
 			flight_st["pos"] = Vector3(fp.x + wdx, fp.y, fp.z + wdz)
+			# W-dual：FAF 相位 _fc_st 每帧自 mf player.pos 重建（main 1512）——
+			# 只平移 flight_st 的写次帧即被覆盖丢弃；权威持有者为 mf player.pos。
+			if mf != null and mf.has("player"):
+				var mp: Vector3 = mf["player"].get("pos", fp)
+				mf["player"]["pos"] = Vector3(mp.x + wdx, mp.y, mp.z + wdz)
 			for n_v in wrap_visuals:
 				var nd: Node3D = n_v
 				nd.global_position = Vector3(nd.global_position.x + wdx,
