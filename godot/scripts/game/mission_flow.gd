@@ -181,6 +181,10 @@ static func start_game(st: Dictionary, mode: String, banshee: bool = false) -> v
 		_ev(st, "mode", {"mode": "faf"})
 		_ev(st, "screen", {"screen": "game"})
 		st["mode"] = "faf"
+		# W-end：faf 分支此前不设 mission 时钟 → 活路径首帧即 timeout end_game
+		st["mission_t"] = 360.0
+		st["mission_max"] = st["mission_t"]
+		st["gameover_timer"] = 0.0
 		st["state"] = "playing"
 		return
 	var is_banshee: bool = banshee or mode == "banshee"

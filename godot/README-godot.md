@@ -2300,3 +2300,23 @@ end_state_test 为 yuki-audit WIP 在途测试（其 over-UI WIP 半落地：带
 stash 掉 WIP 后 hang；与本改动无关）；--quit exit 0；--import 零告警。
 **注**：本提交 main.gd 含 yuki-audit 在途 over-UI WIP hunk（共享工作区混合内容，
 协调注记）。
+
+## 终态/完成/重启流（W-end；接 W-flow-seam 2b3639e）
+- **终态地图（调查结论）**：本作为无尽演示 + 重生/终局混合设计——
+  ① 玩家死亡：FAF → 2s 后 faf_respawn 于重定位机场（world_wrap.faf_respawn：
+  airport 坐标 + RESPAWN offsets + terrain floor 140 m）；recon/banshee → gameover 计时 2.2s →
+  end_game(false)（上游 9546/12468）。② mission 时钟倒计时归零 → end_game(false,"timeout")
+  （上游 12463-64）。③ 女妖：可达集全毁（部位中心 ×1.5 在 hull 球 14500 内；外翼梢物理不可命中）
+  或 hp≤0 → dying 3.2s → finish_banshee 事件（上游 finishBanshee 9883：score += e.score + 呈现）。
+  ④ over 屏：overTitle/overSub/resultText + 再次出击 RETRY / 返回 MENU（上游 99-102/12933）；
+  RETRY 跨 reload 携模式（static pending 镜像 startGame）。⑤ state "over" 冻结模拟（上游仅 updateFx）。
+  **无成功路径**：上游 endGame(true) 永不被调用（终局只经 timeout/死亡）——"任务完成"文案上游亦不可达，
+  记录为设计而非缺口。
+- **修复的既有缝 bug（4 处，均 live 路径死/错）**：
+  (1) `_dead_prev = true` 无条件赋值 → 死亡边沿仅首帧/重生重置后可触发（中途归零永不触发）→
+  改为 `_dead_prev = hp_now <= 0.0`；
+  (2) mission_flow faf 分支不设 mission_t → 活路径首帧即 timeout end_game → 补 360/mission_max/gameover_timer；
+  (3) main 的 banshee 事件 match 丢弃 `banshee_finished` → 补 score += 9000 + 无线电 + bigboom；
+  (4) faf 重定位只写 _fc_st，FAF 律每帧自 mf player.pos 重建（main 1507）→ 次帧丢弃 → 补写 mf player.pos。
+- **测试**：tests/end_state_test.gd 五组（recon 死亡→over 屏、faf 死亡→重生 relocate、timeout→over、
+  女妖可达集完成→score、RETRY/MENU 重启新鲜度）；修复前 (a) 组失败且挂起、修复后 PASS；46/46 套件绿。
