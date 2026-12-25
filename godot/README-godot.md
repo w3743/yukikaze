@@ -14,7 +14,7 @@ Three.js 网页游戏《自制游戏》(yukikaze) 的 Godot 4 移植工程。本
   退全屏还原窗口尺寸/位置；全屏中 UI 经 CANVAS_ITEMS stretch 随分辨率缩放）；标题分辨率
   选择器五档 + ConfigFile 持久化（T25）；`YUKIKAZE_LOWSPEC=1` 低配开关。详见下文
   Windows-UX / WINDOWS QoL 节。
-- **测试套件**：48 个 `*_test.gd`（`ls godot/tests/*_test.gd | wc -l` = 48；+window_size_test
+- **测试套件**：49 个 `*_test.gd`（`ls godot/tests/*_test.gd | wc -l` = 49；+window_size_test
   1c752e0、+presentation_interaction_test bf6df24、+boundary_probe_test 2608541 覆盖缺口闭合、
   7dc534f 扩展变异电池、+mouse_binding_test 106be95 鼠标轴接线、+live_input_routing_test
   2a18640 活输入路由补全、+soak_test 8790178 长会话泄漏、+title_ui_test 727a12d 标题活路由、
@@ -502,7 +502,7 @@ basis + chase_camera.update → Camera3D position/basis/fov。headless --quit ex
   recon/（pod_scan）、game/（combat_manager/enemy_manager/mission_flow/title_ui/integration_glue/
   faf_mode/banshee/env_events/world_texts/mouse_aim_law/anomaly_tutorial/low_spec）；main.gd 场景根
 - `scenes/` — main.tscn（run/main_scene）+ 预览场景（hud/tactical/title）
-- `tests/` — 48 个 `*_test.gd` + parity/（gen_ref2/3/4 + radio/hud/weapons/enemy_ref json）+ refs/
+- `tests/` — 49 个 `*_test.gd` + parity/（gen_ref2/3/4 + radio/hud/weapons/enemy_ref json）+ refs/
   （gen_ref.js + terrain/flight/meta json）
 - `tools/` — perf_harness.gd/.tscn（W16a 测量仪器）
 - `shaders/` — bloody_road.gdshader
