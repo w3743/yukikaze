@@ -31,6 +31,7 @@ var _master_ramp := 0.0
 var _master_t := 0.0
 var _vol_setting := 0.6                 # 取消静音时恢复的目标（上游 gameOpts.vol 语义）
 var _muted := false
+var play_counts: Dictionary = {}  # W-pres：play() 触发计数观测（liveness 测试断言用）
 # 引擎状态（上游 engOsc.frequency.value / engGain.gain.value）
 var _eng_freq := ENGINE_BASE_FREQ
 var _eng_gain := 0.0
@@ -53,6 +54,7 @@ func play(k: String) -> void:
 		return
 	var p: AudioStreamPlayer = _players[_pi]
 	_pi = (_pi + 1) % _players.size()
+	play_counts[k] = int(play_counts.get(k, 0)) + 1
 	p.stream = wav
 	p.volume_db = SFX.gain_to_db(_master_cur)
 	p.play()

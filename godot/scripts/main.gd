@@ -41,6 +41,7 @@ const AwacsModelCls := preload("res://scripts/model/awacs_model.gd")
 const B4ModelCls := preload("res://scripts/model/b4_model.gd")
 const EnvEventsCls := preload("res://scripts/game/env_events.gd")
 const PhotoObsCls := preload("res://scripts/camera/photo_obs.gd")
+const RadioAudioCls := preload("res://scripts/radio/radio_audio.gd")
 const AnomalyTutorialCls := preload("res://scripts/game/anomaly_tutorial.gd")
 const TouchStickCls := preload("res://scripts/input/touch_stick.gd")
 const WorldTextsCls := preload("res://scripts/game/world_texts.gd")
@@ -161,6 +162,7 @@ var _awacs_node: Node3D
 var _b4_node: Node3D
 var _awacs_radar: Node3D
 var _photo = null
+var _radio_audio = null          # W-pres：radio 提示音伴生节点
 var _tut = null
 var _touch = null
 var _touch_origin := Vector2.ZERO
@@ -1104,6 +1106,11 @@ func _setup_combat() -> void:
 		if _a.begins_with("YUKIKAZE_DUMMY_DIST="):
 			_ddist = float(_a.substr("YUKIKAZE_DUMMY_DIST=".length()))
 	_combat.setup(Vector3(Terrain.AF_X, 10500.0, Terrain.AF_Z), Vector3(0.0, 0.0, -1.0), _ddist)
+	# W-pres：radio 提示音伴生节点——RadioAudio 此前从未实例化，
+	# beep_requested 信号无消费者（radio 层 liveness 缺口）。
+	_radio_audio = RadioAudioCls.new(_combat.radio)
+	_radio_audio.name = "RadioAudio"
+	add_child(_radio_audio)
 
 ## W-input-routing：bus just 动作的单一来源分派（H/4/5/6/9/X/G/B/R/C 等此前 live 死）。
 ## 状态家：hud_visible/_em.wing_cmd/mf yuki/b4_ent/mf autorun/combat st rescue_t/mf fafLook。

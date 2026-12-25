@@ -2393,3 +2393,18 @@ life 内累积）、p/e bullets 池顶 48/48、flares ≤18、facilities + sam_s
 
 **验证**：load_stress_test 绿（LOADSTRESS_DONE）；50/50 套件全绿（套件 loop wall
 ~158 s——负载套件 +23 s，注记）；--quit exit 0；--import 零告警；.uid 入库。
+
+## 呈现层活体审计（W-pres：radio / HUD / audio）
+- **RADIO**：comm 入队/在屏/老化淡出 live（radio_bus.tick 由 combat_manager 263 每帧驱动；
+  行 life 3.5-5.0s + fade 0.6s，测试实测清空）。**缺口修复 1 处**：`RadioAudio` 伴生节点
+  （beep_requested 唯一消费者，radio_audio.gd）**从未在活路径实例化** → 无线电提示音全哑；
+  修复：_setup_combat 内 `RadioAudioCls.new(_combat.radio)` + add_child（main 1109-1113）。
+- **HUD**：每帧 `_hud.feed(_hud_snapshot())` live 设计；活体实测：missionT（=round(_gtime)）
+  跨秒递增、注入 hp 伤害次帧反射；spd/alt/msl/radar/log/wing 等字段同帧喂自活状态。
+- **AUDIO**：headless 无声卡 → 以 `audio_bus.play_counts`（新增观测字典，play() 计数）+
+  RadioAudio 池 stream 状态观测触发，非听音。活体实测触发：shoot（枪连发 p_bullets 边沿）、
+  msl（导弹离架）、lock（锁定边沿）、msl_pulse（导弹敌 <2500 m，W8）、laser_hum（dk 激光敌，W8）、
+  banshee_rumble（女妖模式，W8）、boom（玩家死亡边沿，W-end）；引擎声连续调制 _eng_gain>0。
+- **测试**：tests/presentation_liveness_test.gd 四组（sfx 活触发 / radio beep+淡出 / HUD 活字段 /
+  banshee rumble）；修复前 1 FAIL（RadioAudio 未接线）、修复后 PASS；50/50 套件绿。
+- **结论**：呈现三层（radio/HUD/audio）活体完整；唯一缺口（radio beep 消费者未实例化）已修复。
