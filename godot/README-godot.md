@@ -14,14 +14,15 @@ Three.js 网页游戏《自制游戏》(yukikaze) 的 Godot 4 移植工程。本
   退全屏还原窗口尺寸/位置；全屏中 UI 经 CANVAS_ITEMS stretch 随分辨率缩放）；标题分辨率
   选择器五档 + ConfigFile 持久化（T25）；`YUKIKAZE_LOWSPEC=1` 低配开关。详见下文
   Windows-UX / WINDOWS QoL 节。
-- **测试套件**：47 个 `*_test.gd`（`ls godot/tests/*_test.gd | wc -l` = 47；+window_size_test
+- **测试套件**：48 个 `*_test.gd`（`ls godot/tests/*_test.gd | wc -l` = 48；+window_size_test
   1c752e0、+presentation_interaction_test bf6df24、+boundary_probe_test 2608541 覆盖缺口闭合、
   7dc534f 扩展变异电池、+mouse_binding_test 106be95 鼠标轴接线、+live_input_routing_test
   2a18640 活输入路由补全、+soak_test 8790178 长会话泄漏、+title_ui_test 727a12d 标题活路由、
-  +game_flow_test 2b3639e UX 流程缝、+combinatorial_probe_test 跨系统组合探针）；scene_test
-  33 断言（TL-baseline/TL-low/TL-low-em 997b506、T25 分辨率选择器 df8a4fd、T26 Windows-UX
-  8481b4a、T27/T28 玩法接线缺口 3e6908f、T29/T30 活状态形状审计 fc0c4b6、T31+ 复验断言
-  0c6b4d2、T33 多模式连续会话 13861c6）；严格平价参考 gen_ref2/3/4
+  +game_flow_test 2b3639e UX 流程缝、+combinatorial_probe_test 跨系统组合探针、
+  +end_state_test 1d5d89a 终态/完成/重启流）；scene_test 34 断言（TL-baseline/TL-low/
+  TL-low-em 997b506、T25 分辨率选择器 df8a4fd、T26 Windows-UX 8481b4a、T27/T28 玩法接线
+  缺口 3e6908f、T29/T30 活状态形状审计 fc0c4b6、T31+ 复验断言 0c6b4d2、T33 多模式连续
+  会话 13861c6、T34 钩子门控审计 96068bb）；严格平价参考 gen_ref2/3/4
   （radio/hud/weapons/enemy-AI 回放）。各历史节的 "N/N green" 为该单元当时计数。
 - **单一当前性能基线**（窗体 RTX Spark N1X；低配 = YUKIKAZE_LOWSPEC=1：content_scale 0.6 +
   terrain grid 65 + cull 15 km + lod_bias 1；vsync off 除注明）：
@@ -53,7 +54,7 @@ Three.js 网页游戏《自制游戏》(yukikaze) 的 Godot 4 移植工程。本
   `SMOKE_MODE=gameplay node tools/smoke.js`；`node tools/input-probe.js`。
 - Godot 并行套件循环（CI godot job，4c59863）：xargs -P 4 遍历 godot/tests/*_test.gd，
   每实例独立 XDG_DATA_HOME 隔离，单套件 timeout 240，`SUITE <name> rc= duration=` 摘要行，
-  任一非零 → 作业 exit 1。本地 47 套件墙时：并行 ~13-31 s vs 串行 ~34 s。
+  任一非零 → 作业 exit 1。本地 48 套件墙时：并行 ~13-31 s vs 串行 ~34 s。
 - 单套件：`godot_console.exe --headless --path godot -s tests/<name>.gd`。
 - `--headless --quit --path godot` exit 0；`--headless --import` 零告警。
 
@@ -500,7 +501,7 @@ basis + chase_camera.update → Camera3D position/basis/fov。headless --quit ex
   recon/（pod_scan）、game/（combat_manager/enemy_manager/mission_flow/title_ui/integration_glue/
   faf_mode/banshee/env_events/world_texts/mouse_aim_law/anomaly_tutorial/low_spec）；main.gd 场景根
 - `scenes/` — main.tscn（run/main_scene）+ 预览场景（hud/tactical/title）
-- `tests/` — 47 个 `*_test.gd` + parity/（gen_ref2/3/4 + radio/hud/weapons/enemy_ref json）+ refs/
+- `tests/` — 48 个 `*_test.gd` + parity/（gen_ref2/3/4 + radio/hud/weapons/enemy_ref json）+ refs/
   （gen_ref.js + terrain/flight/meta json）
 - `tools/` — perf_harness.gd/.tscn（W16a 测量仪器）
 - `shaders/` — bloody_road.gdshader
@@ -1726,7 +1727,7 @@ detail_hidden——跳过外羽流+马赫环）、剔除 20km→15km（远端实
 - **隔离机制（实证）**：Godot 4.8 CLI 无 --userdir 旗标（--help 实证）；Linux userdir 走
   XDG_DATA_HOME → 每实例独立 /tmp/gud-<suite>。项目 .godot 导入缓存为只读共享（--import
   步骤先行构建；-s 运行只读消费）——本地 N=4 三轮全绿无 stomp/无误判。
-- **墙时**：[整合修正] 串行 34s / 并行 7-12s 为 29 套件时实测；当前 47 套件并行 ~13-31 s；
+- **墙时**：[整合修正] 串行 34s / 并行 7-12s 为 29 套件时实测；当前 48 套件并行 ~13-31 s；
   CI godot job 全作业（含下载+sha512+导入+并行套件）实测 21 s（run 51746829423）。
 - **flake**：并行 N=4 三轮 + 编码验证轮全绿——历史 scene_test 负载 flake 未在 N=4 复现，
   无需序列化或容差调整（记录为观察结论）。
