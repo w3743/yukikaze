@@ -46,7 +46,7 @@ func start_recon(st: Dictionary) -> void:
 	ww = WorldWrapCls.new()
 	ww.reset_for_game(st)
 	for k in ["kill_marks", "parts", "anomalies", "fac_bullets", "ciws_ents",
-			"clouds", "sea_clouds", "ban_pool", "texts"]:
+			"ciws_bullets", "clouds", "sea_clouds", "ban_pool", "texts"]:
 		if not st.has(k):
 			st[k] = []
 	if not st.has("camera"):
@@ -266,6 +266,8 @@ func tick(dt: float, held: Dictionary, just: Dictionary, flight_st: Dictionary) 
 		for c_v in ciws_ents:
 			FacilitiesCls.update_ciws(c_v, dt, combat_st)
 		FacilitiesCls.update_fac_bullets(dt, combat_st)
+	# W-sub：CIWS 曳光弹移动+命中（两相位均驱动——弹列表独立于 fac_bullets/ciws 驱动门）
+	FacilitiesCls.update_ciws_bullets(dt, combat_st)
 	# W3：kill mark 生产 + 寿命推进 + 过期清理（上游 8980 t>2）
 	_produce_kill_marks(combat_st)
 	var marks: Array = combat_st["kill_marks"]

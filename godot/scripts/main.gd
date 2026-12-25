@@ -1229,6 +1229,11 @@ func _step_flight(delta: float) -> void:
 			_push_comm(str(re.get("callsign", "WSO")), str(re.get("text", "")),
 					str(re.get("kind", "info")))
 		_mf_state["env_i"] = _env_state["env_i"]
+		# W-sub：env 效果链——lock 减速经 combat st env_interf（lock_system 192 读取）；
+		# 数据链受扰 link.jammed（上游 7786 interf>0.35 || jamming）
+		_combat.st["env_interf"] = float(eev.get("interf", 0.0))
+		var lk_env: Dictionary = _mf_state.get("link", {})
+		lk_env["jammed"] = bool(eev.get("link_jammed", false))
 		# W-end：mission 时钟倒计时 + gameover 计时（上游 12463-12468）
 		var _gtr := float(_mf_state.get("gameover_timer", 0.0))
 		if _gtr > 0.0:

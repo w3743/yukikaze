@@ -10,6 +10,7 @@ class_name Facilities
 extends RefCounted
 
 const GeometryHelpers := preload("res://scripts/model/geometry_helpers.gd")
+const WeaponsCls := preload("res://scripts/combat/weapons.gd")
 
 const FAC_PALETTE := {
 	"FAF": {
@@ -253,6 +254,56 @@ static func _fallback_rng() -> RandomNumberGenerator:
 	return _fb_rng
 
 # ---- 设施防空弹（对象池语义 + 玩家溅射 130m / 对普通 JAM 110m）----
+## W-sub：CIWS 曳光弹移动 + 扫掠线段-球命中（上游 updateBanBullets 10099-10124 镜像）：
+## 此前 ciws_bullets 只生不成弹（无移动者/无命中者）→ 齐射永不相交 = CIWS 效果断链。
+## 导弹（无 hp 键）近炸直接摧毁；敌机 hp -= dmg（hp<=0 → dying 0.8 击杀序列）。
+static func update_ciws_bullets(dt: float, st: Dictionary) -> Dictionary:
+	var bullets: Array = st.get("ciws_bullets", [])
+	var events := { "hits": [] }
+	for i in range(bullets.size() - 1, -1, -1):
+		var b: Dictionary = bullets[i]
+		if not bool(b.get("alive", false)):
+			bullets.remove_at(i)
+			continue
+		b.t = float(b.t) + dt
+		b.life = float(b.life) - dt
+		b.px = float(b.x)
+		b.py = float(b.y)
+		b.pz = float(b.z)
+		b.x = float(b.x) + float(b.vx) * dt
+		b.y = float(b.y) + float(b.vy) * dt
+		b.z = float(b.z) + float(b.vz) * dt
+		if float(b.life) <= 0.0:
+			b.alive = false
+			bullets.remove_at(i)
+			continue
+		var tgt: Variant = b.get("tgt", null)
+		if tgt != null:
+			# W-sub：命中判定用活引用（上游 b.tgt = c.tgt.obj）——pick 快照位置滞后
+			# 一个扫描周期（0.3s），导弹位移可超命中半径
+			var refv: Variant = (tgt as Dictionary).get("ref", null)
+			var td: Dictionary = refv if refv != null else tgt
+			if bool(td.get("alive", true)) and float(td.get("dying", 0.0)) <= 0.0:
+				var rr := 30.0 + float(td.get("hitR", td.get("r", 30.0)))
+				var d2 := WeaponsCls.seg_dist2(float(b.px), float(b.py), float(b.pz),
+						float(b.x), float(b.y), float(b.z),
+						float(td.get("x", 0.0)), float(td.get("y", 0.0)), float(td.get("z", 0.0)))
+				if d2 < rr * rr:
+					b.alive = false
+					bullets.remove_at(i)
+					if not td.has("hp"):
+						td["alive"] = false          # 来袭导弹：近炸直接摧毁（上游 10113）
+					else:
+						td["hp"] = float(td.get("hp", 0.0)) - float(b.get("dmg", 2.0))
+						td["flash"] = 0.1
+						if float(td["hp"]) <= 0.0 and not bool(td.get("special", false)):
+							td["dying"] = 0.8
+					events.hits.append(td)
+					continue
+	while bullets.size() > 1600:
+		bullets.remove_at(0)
+	return events
+
 static func update_fac_bullets(dt: float, st: Dictionary) -> Dictionary:
 	var fac_bullets: Array = st.get("fac_bullets", [])
 	var player: Dictionary = st.get("player", {})
@@ -589,6 +640,7 @@ static func update_ciws(c: Dictionary, dt: float, st: Dictionary) -> Dictionary:
 				"px": float(c.muzzle.x), "py": float(c.muzzle.y), "pz": float(c.muzzle.z),
 				"vx": float(dir.x) * spd, "vy": float(dir.y) * spd, "vz": float(dir.z) * spd,
 				"t": 0.0, "life": minf(3.0, CIWS_MAX_RANGE / CIWS_VB + 0.3), "alive": true, "dmg": 2.0,
+				"tgt": tgt,   # W-sub：上游 b.tgt = c.tgt.obj（updateBanBullets 命中判定源）
 			}
 			ciws_bullets.append(b)
 			events.bullets.append(b)

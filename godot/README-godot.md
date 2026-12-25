@@ -2434,3 +2434,22 @@ life 内累积）、p/e bullets 池顶 48/48、flares ≤18、facilities + sam_s
   （salvo/实体 mutation）；(b) 道路走廊 interf>0 反射入 HUD 数据；(c) 注册完整性证据组（14 子系统
   非 null）。修复前 (a)+(b) FAIL、修复后 PASS；51/51 套件绿。
 - **结论**：枚举的全部子系统在活路径实例化/注册/驱动完整——live-path completeness 确认。
+
+## 三子系统功能效果验证（W-sub-effect；接 W-sub f67f4a1）
+注册/驱动成立但**效果链断裂**三处，已修复并活体验证：
+1. **CIWS 拦截**：(i) `ciws_bullets` 不在 combat st 键列表 → 齐射 append 进丢弃默认数组；
+   (ii) 曳光弹无移动者/命中者（上游 updateBanBullets 10099-10124）→ 新增
+   `Facilities.update_ciws_bullets`（移动 + 扫掠线段-球命中；导弹无 hp → 近炸直接摧毁；
+   敌机 hp-=dmg、hp<=0 → dying 0.8）；(iii) 命中判定用 pick 快照（扫描周期 0.3s 滞后）→
+   改解析 `b.tgt.ref` 活引用（上游 b.tgt = c.tgt.obj 同语义）。glue tick 两相位驱动弹列表。
+   活体：hostile 导弹入 4.5km 射程 → 齐射 → 导弹被摧毁。
+2. **道路走廊 + EMP 效果**：update_env 派生 lock_rate_mul/link_jammed 但无消费者 →
+   main 镜像 eev.interf → combat st `env_interf`（lock_system 192 读取：走廊内锁定增速 ×0.45）；
+   `link.jammed` 镜像 mf link（上游 7786）；EMP 冷却周期触发 radio warn（AWACS 预警机）。
+   活体：走廊内 lock_t 增速 ≈ 走廊外 0.45×；link.jammed true；EMP 周期 fire + 警告 comm。
+3. **HUD env 上屏**：hud_data 产出 interf/emp 但 hud_panel transform 丢弃且面板不绘制 →
+   transform 携带 interf/emp；_draw_content 增上游 11844-11861 覆盖层（噪声强度 +
+   "BLOOD ROAD // 鲜血路干扰区" / "EMP // 电磁脉冲" 标签）。活体：_display.interf 走廊内 >0.25。
+- **测试**：tests/ciws_env_effect_test.gd（d 拦截 / e 走廊锁定减速+link / f EMP+HUD 上屏）；
+  修复前 6 FAIL、修复后 PASS；52/52 套件绿。
+- **结论**：W-sub 三子系统的功能完整性确认——注册、驱动、效果链均活。

@@ -212,6 +212,8 @@ static func transform(D: Dictionary, bus: RadioBus = null) -> Dictionary:
 		"tgtcam_hp_frac": _clamp01(float(tc.get("hpFrac", 1.0))),
 		"tgtcam_scan_ok": bool(tc.get("scanOk", false)),
 		"crosshair": D.get("crosshair", { "cx": 0.5, "cy": 0.5, "visible": true, "behind": false }),
+		"interf": float(D.get("interf", 0.0)),   # W-sub：env 上屏链（transform 此前丢弃）
+		"emp": float(D.get("emp", 0.0)),
 	}
 
 # ================= 绘制层 =================
@@ -303,6 +305,16 @@ func _draw_content(c: Control) -> void:
 	c.draw_colored_polygon(PackedVector2Array([
 		Vector2(W / 2.0, hy - 5.0), Vector2(W / 2.0 - 4.0, hy), Vector2(W / 2.0 + 4.0, hy)]), COL.amber)
 	_value_c(c, W / 2.0, hy - 8.0, str(D.get("heading_str", "000")), COL.amber, 10)
+	# W-sub：env 覆盖层（上游 11844-11861：噪声强度 + BLOOD ROAD 标签）
+	var e_int := float(D.get("interf", 0.0))
+	var e_emp := float(D.get("emp", 0.0))
+	if e_int > 0.25 or e_emp > 0.0:
+		var e_strength := maxf(e_int, e_emp * 1.2)
+		_label(c, W / 2.0 - 70.0, H * 0.46,
+				"BLOOD ROAD // 鲜血路干扰区" if e_int > 0.5 else "EMP // 电磁脉冲",
+				COL.red if e_int > 0.5 else COL.amber, 10)
+		_value_c(c, W / 2.0, H * 0.46 + 16.0,
+				"INTERF %.2f STRENGTH %.2f" % [e_int, e_strength], COL.dim, 9)
 	if str(D.get("warn_text", "")) != "" and sin(t * 12.0) > -0.2:
 		_value_c(c, W / 2.0, my + 104.0, str(D.get("warn_text", "")),
 			COL.amber if str(D.get("warn_col", "red")) == "amber" else COL.red, 15)
