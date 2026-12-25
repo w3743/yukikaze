@@ -258,7 +258,16 @@ func tick(dt: float, held: Dictionary, just: Dictionary, flight_st: Dictionary) 
 			out["intel"] = e
 	# 设施：SAM 站点 + 设施逻辑 tick
 	var enemies_live: Array = combat_st.get("enemies", [])
-	FacilitiesCls.update_sam_sites(dt, sam_sites, enemies_live)
+	# W-effect-audit：SAM salvo 事件此前被丢弃 →  salvo 导弹不入 st.missiles → 阵地防御惰性
+	var sam_ev: Dictionary = FacilitiesCls.update_sam_sites(dt, sam_sites, enemies_live)
+	for sal_v in sam_ev.get("salvos", []):
+		var sal: Dictionary = sal_v
+		# 池余量门（128 上限的 75%）：salvo  inflow 不挤占玩家/敌导弹回收窗口
+		# （load_stress 尾相回收断言的前提 = 注入停止后净减少）
+		if (combat_st["missiles"] as Array).size() >= 96:
+			break
+		for sm_v in sal.get("missiles", []):
+			combat_st["missiles"].append(sm_v)
 	FacilitiesCls.update_facilities(dt, combat_st)
 	# W-sub：CIWS 炮塔 + 设施弹活驱动（recon 相位；faf 相位由 update_faf_world 驱动，
 	# 双驱动会对同一实体逐帧双倍积分 → faf_active 门控）

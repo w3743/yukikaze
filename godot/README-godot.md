@@ -2454,3 +2454,21 @@ life 内累积）、p/e bullets 池顶 48/48、flares ≤18、facilities + sam_s
 - **测试**：tests/ciws_env_effect_test.gd（d 拦截 / e 走廊锁定减速+link / f EMP+HUD 上屏）；
   修复前 6 FAIL、修复后 PASS；52/52 套件绿。
 - **结论**：W-sub 三子系统的功能完整性确认——注册、驱动、效果链均活。
+
+## 全子系统实战效果链审计（W-effect-audit；接 W-sub-effect c0617b7）
+- **范围**：f67f4a1 枚举的其余子系统效果层（先前单元已实战验证 combat/enemy-AI/world-wrap/
+  HUD/radio/audio/end-state/input/routing/flow/presentation/CIWS/env/HUD-env）。
+- **逐子系统发现**：
+  - pod_scan：**有效**——吊舱锥累积 + confirm → score/comm 活；**惰性字段修复**：_hud_snapshot
+    的 scanDone 硬编码 0 → 改读 glue.pod.scan_done（活持有者）。
+  - anomaly/tutorial：**有效**——tutorial_arm 文本序列上屏（"教学" 行；recon）；faf 另有
+    tut_target 靶机 spec（faf-only，设计）。
+  - facilities/SAM：**惰性修复**——update_sam_sites 返回的 salvo 导弹此前被 glue 丢弃 →
+    现入 st.missiles（sam 制导）→ jam 敌 hp 降/死；fac_bullets 玩家/JAM 命中路径本活。
+  - jet_flame：**有效**——节流平滑 + 加力响应（thr 随 afterburner 升）。
+  - low_spec：**有效**——YUKIKAZE_LOWSPEC=1 → content_scale 0.6 + terrain grid 65 启动生效。
+  - touch：**有效**——开火区 press → 机炮；摇杆指针 drag → 姿态（headless 视口 64×64：
+    合成 delta 需 ≥8px 死区，测试已适配）。
+- **测试**：tests/live_effect_audit_test.gd 六组；修复前 (p) scanDone + (s) SAM salvo FAIL、
+  修复后 PASS；53/53 套件绿、--headless --import 零告警、--headless --quit 0。
+- **verdict**：枚举子系统实战效果完整性确认——三层（实例化→驱动→效果）全活。

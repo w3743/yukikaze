@@ -103,6 +103,9 @@ func _run() -> void:
 	for k in ["enemies", "missiles", "p_bullets", "e_bullets"]:
 		peak_sizes[k] = max_sizes[k]
 	var mtl0 := int((st.get("missiles", []) as Array).size())
+	# W-effect-audit：SAM salvo 现已活（salvo 导弹入 st.missiles）——尾相清空敌目标
+	# 使阵地无 inflow，回收断言保持纯语义（否则尾相 inflow 抬高 final 超 drive 峰值）
+	(st.get("enemies", []) as Array).clear()
 	for i in 400:
 		await process_frame
 	var tail_missiles := int((st.get("missiles", []) as Array).size())
