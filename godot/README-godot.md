@@ -2372,3 +2372,23 @@ _demo 0 下跑通 title→recon(confirm+score)→pause/resume→faf→banshee �
 - **测试**：tests/dual_holder_test.gd 两组（faf 回绕双持有者一致+平移存活跨帧；recon 权威+镜像随移）；
   修复前 2 FAIL，修复后 PASS；49/49 套件绿、--headless --import 零警告、--headless --quit 0。
 - **结论**：除已修复的回绕缝外，双持有者写路径均落权威持有者——该类 robust。
+
+## 高负载稳定性套件 load_stress_test (DONE, 50/50 套件)
+
+**负载级别**（注入式真实高负载）：enemies 25（director 自然刷 + spawn_jam 24 发
+环形注入 + 每 30 帧补足）、missiles 峰值 74-76（msl 弹药钉 12 + 每 30 帧 volley，
+life 内累积）、p/e bullets 池顶 48/48、flares ≤18、facilities + sam_sites 全活。
+
+**稳定性指标**（headless 实时帧，~23 s wall）：
+- 帧时：基线 p50 6.9 ms / p95 6.9 ms / max 7.6 ms；高负载 p50 9.0 ms /
+  p95 15.4 ms / max 78.6 ms（单帧尖峰为视觉池获取帧；断言 max ≤500 ms 且
+  p95 ≤ 4×基线+5 ms 全过）。高负载 ≈ 2.2× 基线 p50——bounded，非病态。
+- NaN/Inf：1200 帧内每 120 帧扫描 entities（x/y/z/vx/vy/vz/spd/quat）= 0。
+- 对象回收：尾相 400 帧停注入后 missiles 下降（life 过期回收断言过）；池界
+  p/e bullets ≤52、enemies ≤30、missiles 峰值 ≤96；node count 725→1291（≤4× 基线）。
+- 可玩性：高负载下 gun 出弹、lock_cycle 得 msl_target、mission_t 倒计时继续
+  （非冻结/死锁）。
+- 错误：运行期 0 SCRIPT ERROR。
+
+**验证**：load_stress_test 绿（LOADSTRESS_DONE）；50/50 套件全绿（套件 loop wall
+~158 s——负载套件 +23 s，注记）；--quit exit 0；--import 零告警；.uid 入库。
