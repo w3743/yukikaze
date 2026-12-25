@@ -2529,3 +2529,35 @@ life 内累积）、p/e bullets 池顶 48/48、flares ≤18、facilities + sam_s
 - **结果**：平价测试 PASS；link_state_test PASS；56/56 套件绿；--headless --import 零告警；
   --headless --quit 0。逐律 delta：状态/节点/延迟/平滑/penalty/upGain/围困/jam 等级全匹配
   （仅上述记录偏差）。
+
+## 覆盖审计缺口关闭（W-gap-close；接 coverage_audit.md 中风险缺口 1/6）
+- **缺口 1 ChaseCamera 跟随律**：tests/chase_camera_test.gd——固定 dt 1/60 回放
+  scripts/camera/chase_camera.gd（上游 updateCamera recon 追尾分支 10244-10321/11043 镜像）：
+  (a) 静止目标指数滞后（k=dt/lag）收敛容差内；(b) 收敛后 120 帧无漂移 <1e-3；
+  (c) 匀速目标稳态滞后有界（<60）且帧 200 vs 400 不发散；(d) basis*(0,0,-1) 指向
+  look_target（dot>0.999）；(e) landscape FOV 平滑趋近 67。PASS。
+- **缺口 6 键位元交叉表**：tests/keymap_cross_test.gd——双实现提取：Three.js 侧
+  C:/pinoeer/自制游戏/index.html e.code 字符串存在性；Godot 侧 project.godot [input]
+  physical_keycode（bus 动作）+ main.gd 直连 KEY_ 常量。33 控制行逐行断言同动作→同物理键
+  （Shift/Ctrl/Space/1/2/Tab/~/4/5/6/9/H/P/K/O/T/Esc/3/V/J/C/X/G/B/N/R/M/F/W/S/A/D/Q/E/
+  方向键/F11）。PASS。
+- **偏差记录（D1-D4，不修——本单元仅 tests/ + README）**：D1 小键盘镜像：上游 Numpad*
+  存在、port project.godot 无 Numpad 事件（41943xx ⊆ 已知 port 集合断言）；D2 ShiftLeft/
+  Right、ControlLeft/Right vs 单一 KEY_SHIFT/KEY_CTRL（等价）；D3 Digit4/5/6 上游双用
+  （yuki/autorun/b4 与 wing 同码，handler 顺序决定）vs port bus 动作分立门控；D4
+  F11/Alt+Enter 为 port 新增 Windows QoL（上游无）。
+- **结果**：60/60 套件绿（含兄弟 lane longrun_stability_test）；--headless --import 零告警；
+  --headless --quit 0；--check-only 干净。
+
+## 长时程稳定性 + 内存泄漏 capstone（W-capstone；tests/longrun_stability_test.gd）
+- **方法**：每模式（recon/faf/banshee）`Engine.time_scale=8` 跑 ~6 min 游戏时间（~4700 帧），
+  每 300/450 帧注入敌机/来袭导弹保持池循环；frame 2000/2100 注入 pause→resume 边；
+  监控：池早/晚水位+绝对帽、节点数早/中/晚（平台感知：增长速率衰减=有界高水位，
+  不衰减=泄漏）、Performance 内存、真实帧时早/晚窗 p50/max、NaN 扫描、状态机转移边集
+  合法性、score 单调、jam_adapt/interf 界内；mission timeout→over 后同模式重开计入转移边。
+- **发现与修复**：① `main.gd` `_prev_dying` 以敌 dict 作键 → 实体 dict 自引用链触发逐帧
+  `recursive_hash` Max recursion 报错洪泛 + 深哈希开销 → 改整数 `_vid` 键 + 600 帧 prune（capstone 监控暴露，已修）；
+  ② 节点增长经 6000 帧曲线证实为池高水位随并发爬升后减速收敛（有界），非泄漏 → 断言改平台感知。
+- **逐模式结果（at 修复后 tip）**：recon/faf/banshee 全过——0 NaN、0 非法转移、0 score 回退、
+  帧时 p50 6900→6899 us（无退化）、max spike ≤14 ms、内存 ~95-97 MB 稳定、池水位有界。
+- **套件数**：+longrun_stability_test → 58 个 `*_test.gd`（记录块归 yuki-input lane）。

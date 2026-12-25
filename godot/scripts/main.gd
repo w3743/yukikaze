@@ -200,7 +200,9 @@ var _perf_out_arg := ""
 var _respawn_pending := false
 var _env_state: Dictionary = {"player": {"pos": Vector3.ZERO}, "env_i": {}}   # W-sub：update_env shim
 var _respawn_t := 0.0
-var _prev_dying: Dictionary = {}
+var _prev_dying: Dictionary = {}   # key = 实体 _vid 整数（敌 dict 作键会触发 recursive_hash 深哈希：
+var _pdy_next := 1000000          # 实体 dict 含自引用链时逐帧 Max recursion 报错洪泛 + 深哈希开销）
+var _pdy_tick := 0
 var _dead_prev := false
 var _player: Node3D
 var _fc_st: Dictionary                   # flight_control 状态（pos/quat/speed/...）
@@ -1456,13 +1458,30 @@ func _p2d_post_tick(delta: float, held: Dictionary, just: Dictionary, prev_agl: 
 	else:
 		_lock_prev = false
 	# 敌机死亡边沿 → bigboom；玩家 hp 归零边沿 → boom（上游 killEnemy/坠毁同位）
+	_pdy_tick += 1
+	if _pdy_tick % 600 == 0:
+		var _pdy_fresh := {}
+		for e_v2 in _combat.st["enemies"]:
+			var e2: Dictionary = e_v2
+			var ek2 := int(e2.get("_vid", -1))
+			if ek2 < 0:
+				ek2 = _pdy_next
+				_pdy_next += 1
+				e2["_vid"] = ek2
+			_pdy_fresh[ek2] = float(e2.get("dying", 0.0))
+		_prev_dying = _pdy_fresh
 	for e_v in _combat.st["enemies"]:
 		var e: Dictionary = e_v
 		var ed := float(e.get("dying", 0.0))
-		var prev_ed := float(_prev_dying.get(e, 0.0))
+		var ek := int(e.get("_vid", -1))
+		if ek < 0:
+			ek = _pdy_next
+			_pdy_next += 1
+			e["_vid"] = ek
+		var prev_ed := float(_prev_dying.get(ek, 0.0))
 		if ed > 0.0 and prev_ed <= 0.0:
 			_audio.play("bigboom")
-		_prev_dying[e] = ed
+		_prev_dying[ek] = ed
 	var hp_now := float(_combat.st["player"].get("hp", 100.0))
 	if hp_now <= 0.0 and not _dead_prev:
 		_audio.play("boom")
