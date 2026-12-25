@@ -23,6 +23,7 @@ var faf_state: Dictionary = {}
 var faf_active := false
 var demo_enemy: Dictionary = {}   # DEMO=4 脚本靶（静态敌字典）
 var ww = null                     # WorldWrap 实例（W1）
+var ciws_ents: Array = []         # W-sub：机场 CIWS 炮塔实体（init_ciws 此前零调用者）
 var wrap_visuals: Array = []      # 视觉节点（设施 mi / 云海 sprite）——world_shifted 随移
 
 func start_recon(st: Dictionary) -> void:
@@ -36,8 +37,11 @@ func start_recon(st: Dictionary) -> void:
 		return TerrainCls.terrain_height_at(x, z)
 	fac_data = FacilitiesCls.init_facilities(tf, TerrainCls.AF_X, TerrainCls.AF_Z, 48000.0)
 	sam_sites = FacilitiesCls.init_sam_sites(TerrainCls.AF_X, TerrainCls.AF_Z, tf)
+	# W-sub：CIWS 实体初始化——此前 init_ciws 零调用者 → ciws_ents 恒空 → 炮塔全死
+	ciws_ents = FacilitiesCls.init_ciws(tf, TerrainCls.AF_X, TerrainCls.AF_Z)
 	st["facilities"] = fac_data["facilities"]
 	st["sam_sites"] = sam_sites
+	st["ciws_ents"] = ciws_ents
 	# W1：WorldWrap 状态键补齐（combat st 缺者）+ 机场重定位追踪器
 	ww = WorldWrapCls.new()
 	ww.reset_for_game(st)
@@ -80,6 +84,7 @@ func start_faf(st: Dictionary, mf_state: Dictionary) -> Array:
 			mf_state[k] = faf_state[k]
 	mf_state["player"] = faf_state["player"]
 	mf_state["mstick"] = faf_state["mstick"]
+	mf_state["ciws_ents"] = ciws_ents   # W-sub：faf update_faf_world 的 CIWS 驱动读 mf
 	var tfh := func(x: float, z: float) -> float: \
 		return TerrainCls.terrain_height_at(x, z)
 	faf_state["terrain_h"] = tfh   # GAP2：update_faf_flight 读 state.terrain_h
@@ -255,6 +260,12 @@ func tick(dt: float, held: Dictionary, just: Dictionary, flight_st: Dictionary) 
 	var enemies_live: Array = combat_st.get("enemies", [])
 	FacilitiesCls.update_sam_sites(dt, sam_sites, enemies_live)
 	FacilitiesCls.update_facilities(dt, combat_st)
+	# W-sub：CIWS 炮塔 + 设施弹活驱动（recon 相位；faf 相位由 update_faf_world 驱动，
+	# 双驱动会对同一实体逐帧双倍积分 → faf_active 门控）
+	if not faf_active:
+		for c_v in ciws_ents:
+			FacilitiesCls.update_ciws(c_v, dt, combat_st)
+		FacilitiesCls.update_fac_bullets(dt, combat_st)
 	# W3：kill mark 生产 + 寿命推进 + 过期清理（上游 8980 t>2）
 	_produce_kill_marks(combat_st)
 	var marks: Array = combat_st["kill_marks"]

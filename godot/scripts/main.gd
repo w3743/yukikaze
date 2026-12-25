@@ -198,6 +198,7 @@ var _perf_mode_arg := ""
 var _perf_seconds_arg := ""
 var _perf_out_arg := ""
 var _respawn_pending := false
+var _env_state: Dictionary = {"player": {"pos": Vector3.ZERO}, "env_i": {}}   # W-sub：update_env shim
 var _respawn_t := 0.0
 var _prev_dying: Dictionary = {}
 var _dead_prev := false
@@ -1220,6 +1221,14 @@ func _step_flight(delta: float) -> void:
 	if _mstate == "paused" or _mstate == "over":
 		return                      # W13：暂停冻结模拟；W-end：over 屏仅 UI（上游 state==='over' 仅 updateFx）
 	if _mstate == "playing":
+		# W-sub：环境事件活驱动（道路走廊干扰/EMP 冷却；update_env 此前零调用者）
+		_env_state["player"]["pos"] = _fc_st["pos"]
+		var eev: Dictionary = EnvEventsCls.update_env(_env_state, delta)
+		for re_v in eev.get("radio", []):
+			var re: Dictionary = re_v
+			_push_comm(str(re.get("callsign", "WSO")), str(re.get("text", "")),
+					str(re.get("kind", "info")))
+		_mf_state["env_i"] = _env_state["env_i"]
 		# W-end：mission 时钟倒计时 + gameover 计时（上游 12463-12468）
 		var _gtr := float(_mf_state.get("gameover_timer", 0.0))
 		if _gtr > 0.0:
@@ -1665,6 +1674,7 @@ func _hud_snapshot() -> Dictionary:
 		"combat_stats": _combat.st.get("combat_stats", {}),
 		"score": int(_mf_state.get("score", 0)),   # 活 score 家在 mf_state（combat st 无写者）
 		"mission_t": _gtime,
+		"env": _mf_state.get("env_i", {}),   # W-sub：hud_data 读 state["env"]（此前无写者）
 		"flare_cd": _combat.st.get("flare_cd_t", 0.0),
 	}
 	return HudData.build_hud_data(st)

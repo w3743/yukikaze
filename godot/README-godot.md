@@ -2408,3 +2408,29 @@ life 内累积）、p/e bullets 池顶 48/48、flares ≤18、facilities + sam_s
 - **测试**：tests/presentation_liveness_test.gd 四组（sfx 活触发 / radio beep+淡出 / HUD 活字段 /
   banshee rumble）；修复前 1 FAIL（RadioAudio 未接线）、修复后 PASS；50/50 套件绿。
 - **结论**：呈现三层（radio/HUD/audio）活体完整；唯一缺口（radio beep 消费者未实例化）已修复。
+
+## 活路径实例化/注册审计（W-sub）
+- **枚举与实例化点**（live 游戏启动链 _ready → _on_mode_start → _setup_* → glue）：
+  InputBus（autoload，[autoload] 修复）、AudioBus（_setup_audio）、RadioAudio（_setup_combat，
+  W-pres 修复）、RadioBus（combat setup）、CombatManager（_setup_combat）、EnemyManager
+  （_setup_glue）、HudPanel（_setup_hud）、TacticalOverlay（_setup_overlay）、IntegrationGlue/
+  PhotoObs/AnomalyTutorial/TouchStick/PauseLayer/OverLayer（_setup_glue）、WorldWrap/PodScan/
+  Banshee（glue.start_recon——全模式均调）、设施/SAM 数据（start_recon init）、TerrainVisual/
+  SkyDome/SeaClouds/设施视觉（_build_world + register_visual）、ChaseCamera/玩家模型（_setup_flight）、
+  awacs/b4 视觉（_spawn_support 事件）、jet flame（W9）、LowSpec（_ready 配置应用）、场景节点
+  （TerrainMesh/Camera3D/Player）；静态模块（MissionFlow/HudData/WorldTexts/EnvEvents/Weapons/
+  LockSystem/FlightControl/FafMode/MouseAimLaw/SpawnSystem）为注入状态上的纯函数，经上述宿主活驱动。
+- **缺口与修复（3 处，同类 bug class）**：
+  1. `FacilitiesCls.init_ciws` 零调用者 → ciws_ents 恒空 → CIWS 炮塔全模式死；修复：start_recon
+     初始化 + start_faf 别名入 mf_state + glue tick recon 相位驱动 update_ciws/update_fac_bullets
+     （not faf_active 门控防与 update_faf_world 双倍积分）。
+  2. `EnvEventsCls.update_env` 零调用者 → 道路走廊干扰 interf + EMP 冷却循环死；修复：main
+     _step_flight playing 门控内以 shim state 驱动（player pos 自 _fc_st），radio 事件入 comm，
+     env_i 镜像回 mf_state。
+  3. HUD 快照不传 env_i → hud_data 读 state["env"] 无写者 → HUD interf/emp 死；修复：
+     _hud_snapshot 增 "env": mf env_i。
+  （同类先例：InputBus [autoload] 拼写、RadioAudio 未实例化——前序单元已修。）
+- **测试**：tests/subsystem_liveness_test.gd——(a) ciws 注册非空 + combat st 同数组 + 活驱动
+  （salvo/实体 mutation）；(b) 道路走廊 interf>0 反射入 HUD 数据；(c) 注册完整性证据组（14 子系统
+  非 null）。修复前 (a)+(b) FAIL、修复后 PASS；51/51 套件绿。
+- **结论**：枚举的全部子系统在活路径实例化/注册/驱动完整——live-path completeness 确认。
