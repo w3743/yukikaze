@@ -2319,4 +2319,4 @@ stash 掉 WIP 后 hang；与本改动无关）；--quit exit 0；--import 零告
   (3) main 的 banshee 事件 match 丢弃 `banshee_finished` → 补 score += 9000 + 无线电 + bigboom；
   (4) faf 重定位只写 _fc_st，FAF 律每帧自 mf player.pos 重建（main 1507）→ 次帧丢弃 → 补写 mf player.pos。
 - **测试**：tests/end_state_test.gd 五组（recon 死亡→over 屏、faf 死亡→重生 relocate、timeout→over、
-  女妖可达集完成→score、RETRY/MENU 重启新鲜度）；修复前 (a) 组失败且挂起、修复后 PASS；46/46 套件绿。
+  女妖可达集完成→score、RETRY/MENU 重启新鲜度）；修复前 (a) 组失败且挂起、修复后 PASS；48/48 套件绿（含期间兄弟 lane 新增 combinatorial_probe / 多模式会话套件）。
