@@ -2320,3 +2320,33 @@ stash 掉 WIP 后 hang；与本改动无关）；--quit exit 0；--import 零告
   (4) faf 重定位只写 _fc_st，FAF 律每帧自 mf player.pos 重建（main 1507）→ 次帧丢弃 → 补写 mf player.pos。
 - **测试**：tests/end_state_test.gd 五组（recon 死亡→over 屏、faf 死亡→重生 relocate、timeout→over、
   女妖可达集完成→score、RETRY/MENU 重启新鲜度）；修复前 (a) 组失败且挂起、修复后 PASS；48/48 套件绿（含期间兄弟 lane 新增 combinatorial_probe / 多模式会话套件）。
+
+## YUKIKAZE_* hook gating / leak audit (DONE, scene_test 34/34)
+
+**钩子清单与门控（审计时点 tip）**：
+- 参数类：YUKIKAZE_SHOT / _SHOT_FRAMES（_shot_path 非空才设 _shot_pending；
+  _capture_shot 调用者全门控）；_TERRAIN_GRID（参数或 env，缺省 GRID_DEFAULT）；
+  _FOG=0 / _CULLTEST=1 / _PRODBOX=1 / _CAM_TOP=1 / _NOTERRAIN=1 / _DEBUG_RED=1 /
+  _NOCLOUDS=1 / _NOSKY=1（构建期旗标，缺省 false）；_DEMO=n（demo 脚本/ held 窗口
+  按 _demo==n 门控；_demo_t≥8 quit 在 _demo4_script 内）；_RESIZE=w x h（:1319
+  != "" 门控）；_FULL=1（:268 门控）；_PERF=1 参数（_perf_active 门控）。
+- env 类：YUKIKAZE_TERRAIN_GRID / _PERF(+_MODE/_SECONDS/_OUT) / _FULL /
+  _LOWSPEC(+_SCALE)（low_spec.from_env_values 缺省基线）/ _SOAK_MINUTES（仅
+  soak_test.gd，游戏路径不读）。YUKIKAZE_PERF_SCALE 不存在（任务清单泛称）。
+- 预览脚本（hud_preview / tactical_preview / title_ui 独立形态）自解析
+  YUKIKAZE_SHOT*——嵌入时 main 置 title._shot_pending false（:432），独立预览
+  自门控；不属普通对局路径。
+
+**泄漏排查结果**：quit()/capture() 调用点全枚举——perf emit（_perf_active）、
+_capture_shot 各调用者（shot pending / demo4 / confirm）、confirm 分支
+（13861c6 已修：shot/demo 上下文才退）。**本类唯一泄漏 = confirm-quit
+（第 7 例，已修 + T33）**；其余钩子缺省即惰（T34 回归门：无参数 main 全钩子
+default off/inert）。
+
+**普通对局完整性**：多模式连续会话（13861c6）已在无 env、_shot_path ""、
+_demo 0 下跑通 title→recon(confirm+score)→pause/resume→faf→banshee 全程无
+钩子诱导退出/捕获/覆写——确认修复 + 无同胞泄漏。
+
+**验证**：T34 绿（回归门）；T33 捕获 confirm-quit（未修无汇总）；34/34 scene；
+**48/48 套件全绿**（end_state_test 随 yuki-setup over-UI WIP 落地转绿）；
+--quit exit 0；--import 零告警。

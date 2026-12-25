@@ -849,12 +849,40 @@ func _run_tests() -> void:
 		_fail("T33", "confirm score not applied: %d->%d" % [sc33_0, sc33_1])
 	else:
 		_pass("T33 (normal-play confirm continues: score + tree alive)")
+	# T34 — hook gating regression: no-arg main has every YUKIKAZE_* hook default
+	# (shot/perf/full/resize/demo/visual-flags off; grid at baseline). Catches any
+	# future hook whose default leaks into normal play.
+	var main34: Node = MainScene.instantiate()
+	root.add_child(main34)
+	await process_frame
+	var bad34 := []
+	if bool(main34._shot_pending):
+		bad34.append("shot_pending")
+	if int(main34._demo) != 0:
+		bad34.append("demo")
+	if bool(main34._perf_active):
+		bad34.append("perf")
+	if bool(main34._full_arg):
+		bad34.append("full")
+	if str(main34._resize_arg) != "":
+		bad34.append("resize")
+	if str(main34._shot_path) != "":
+		bad34.append("shot_path")
+	for f34 in ["_fog_off", "_nosky", "_noclouds", "_noterrain", "_cam_top",
+			"_prodbox", "_cull_test", "_dbg_red"]:
+		if bool(main34.get(f34)):
+			bad34.append(f34)
+	main34.free()
+	if not bad34.is_empty():
+		_fail("T34", "hooks active without args: %s" % str(bad34))
+	else:
+		_pass("T34 (all YUKIKAZE_* hooks default off/inert without args)")
 	# harness false-green guard
-	if results.size() != 33:
+	if results.size() != 34:
 		failures += 1
 		print("FAIL harness: only %d tests recorded: %s" % [results.size(), str(results)])
 	if failures == 0:
-		print("ALL PASS (33 tests)")
+		print("ALL PASS (34 tests)")
 		quit(0)
 	else:
 		print("FAILURES: ", failures)
