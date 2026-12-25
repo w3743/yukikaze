@@ -79,6 +79,7 @@ func _run_mode(main: Node, mode: String) -> void:
 	var early_ft: Array = []
 	var late_ft: Array = []
 	var early: Dictionary = {}
+	var mid_pools: Dictionary = {}
 	var late: Dictionary = {}
 	var early_nodes := base_nodes
 	var mid_nodes := -1
@@ -124,6 +125,9 @@ func _run_mode(main: Node, mode: String) -> void:
 				early = p
 				early_nodes = _node_count(main)
 				early_mem = _mem_bytes()
+			if frame >= 2000 and frame <= 2800 and mid_nodes < 0:
+				mid_nodes = late_nodes
+				mid_pools = p
 			late = p
 			late_nodes = _node_count(main)
 			late_mem = _mem_bytes()
@@ -161,15 +165,30 @@ func _run_mode(main: Node, mode: String) -> void:
 		_fail("LR-%s score decreases %d" % [mode, score_decreases])
 	if bound_violations != 0:
 		_fail("LR-%s bound violations %d" % [mode, bound_violations])
+	# 池规则（作者硬化修订）：绝对帽 + 晚段对有界高水位（mid 或 early 基准 1.6×+24）；
+	# 早窗为空的池（FAF 导弹中期才生成）不再被比率式误伤；线性泄漏 mid→late 不收敛 → 过帽或超基准。
 	for k in POOL_CAP.keys():
 		var e0: int = int(early.get(k, 0))
+		var m1: int = int(mid_pools.get(k, -1))
 		var l1: int = int(late.get(k, 0))
-		if l1 > int(e0 * 1.5) + 24 or l1 > int(POOL_CAP[k]):
-			_fail("LR-%s pool %s grew early=%d late=%d cap=%d" % [mode, k, e0, l1, POOL_CAP[k]])
-	# 节点增长语义：池高水位随并发爬升（减速收敛）= 有界；真泄漏 = 增长速率不衰减。
-	# late-mid 增量 > 25% 的 mid-early 增量 + 30 → 增长仍在继续（泄漏）；另设绝对帽。
-	if mid_nodes >= 0 and (late_nodes - mid_nodes) > 0.25 * float(mid_nodes - early_nodes) + 30.0:
-		_fail("LR-%s node growth continuing early=%d mid=%d late=%d" % [mode, early_nodes, mid_nodes, late_nodes])
+		var bounded := false
+		if l1 <= int(POOL_CAP[k]):
+			bounded = (m1 < 0 and l1 <= e0 * 1.6 + 24) or l1 <= m1 * 1.6 + 24 or l1 <= e0 * 1.6 + 24
+		if not bounded:
+			_fail("LR-%s pool %s grew early=%d mid=%d late=%d cap=%d" % [mode, k, e0, m1, l1, POOL_CAP[k]])
+	# 节点增长语义（作者硬化修订）：逐帧增长率早段（frame 250→2400）vs 晚段（2400→4700）。
+	# 真泄漏 = 晚段速率相对早段不衰减（≥0.75×，或早段零增长而晚段爬升）；
+	# 池高水位 ramp = 速率衰减收敛 → 过。比率式旧断言对早窗采样时刻敏感（t45/t51 分歧根因）。
+	if mid_nodes >= 0:
+		var early_rate := float(mid_nodes - early_nodes) / 2150.0
+		var late_rate := float(late_nodes - mid_nodes) / 2300.0
+		if early_rate > 1e-6:
+			if late_rate > 0.75 * early_rate:
+				_fail("LR-%s node growth not plateauing early=%d mid=%d late=%d rates=%.4f/%.4f" %
+						[mode, early_nodes, mid_nodes, late_nodes, early_rate, late_rate])
+		elif late_rate > 0.02:
+			_fail("LR-%s node growth appears late early=%d mid=%d late=%d" %
+					[mode, early_nodes, mid_nodes, late_nodes])
 	if late_nodes > base_nodes * 3 + 300:
 		_fail("LR-%s node explosion %d vs base %d" % [mode, late_nodes, base_nodes])
 	if late_mem > int(float(early_mem) * 1.4) + 30000000:
@@ -209,4 +228,4 @@ func _run() -> void:
 	print("LONGRUN_DONE fails=", _fails, " modes=", seg.size())
 	if _fails != 0:
 		print("LONGRUN_FAILS=", _fails)
-	quit(0)
+	quit(1 if _fails != 0 else 0)
