@@ -2569,6 +2569,18 @@ life 内累积）、p/e bullets 池顶 48/48、flares ≤18、facilities + sam_s
 | 2 地形网格完整性 | 新 tests/terrain_mesh_test.gd | build_terrain_mesh 公式断言：非索引顶点 == 6·grid_n²（3/17/65 三档）、color/uv 逐面完整、高度非全零；PASS |
 | 3 跨进程设置持久化 | 新 tests/opts_persistence_test.gd + tests/opts_probe.gd | 父进程 opts_save distinctive 值 → OS.execute 子进程 opts_load 读回全字段一致（user://yukikaze_opts.cfg 跨进程）；PASS |
 | 4 回绕视觉再注册 | 新 tests/world_wrap_visual_test.gd | register_visual 节点在 world_shifted 时 global_position 随移 -48000（glue 361-364），全体注册节点同移；PASS |
-| 5 救援 live 辅助 | 新 tests/rescue_live_test.gd + 记录 | (a) R 键 live 臂起 rescue_t>0；(b) 跨零 rescue_end comm；(c) 已知限制：tick_rescue assist_rate 生成 >0 但 main 仅消费 rescue_end（飞控辅助未接线；tests-only 单元不修，记录在案）；PASS |
+| 5 救援 live 辅助 | 新 tests/rescue_live_test.gd + 记录 | (a) R 键 live 臂起 rescue_t>0；(b) 跨零 rescue_end comm；(c) 当时已知限制：assist_rate 丢弃未接线（tests-only 单元记录在案）→ t47 已接线闭合，见下文 W-gap5-followup；PASS |
 
 门禁：--check-only 净；**64/64 套件全绿**；--headless --import 0 告警；--headless --quit 0。
+
+## W-gap5-followup：rescue assist_rate 接线（t47；真平价缺口，已闭合）
+
+- 上游证据：index.html 6728（旧引 5895）`if (rescueT > 0){ rescueT -= dt; assistLevel(4.0 * dt); }`——救援窗口内**独立于 FL.assist** 逐帧施加 4.0·dt 稳定化。
+- 移植缺口判定：main 原仅消费 rescue_end；assist_rate 丢弃（t46 记录为 limitation）。且移植把救援折进 assist bool（2.2·dt）——与上游语义不符（上游 FL.assist 仅 N 键；救援 4.0·dt 独立叠加）。
+- 最小忠实移植（镜像 6728）：
+  1. main tick_rescue 消费处：rescue_t>0 时 `FlightControl._assist_level(_fc_st, rev.assist_rate)`（4.0·dt 独立路径；min(1,rate) 钳制在消费侧）。
+  2. assist bool 两处（main 1267/1290）移除救援项 → 消除双重施加（6.2·dt ≠ 上游 4.0·dt）。
+- 调和：README:2155「救援期 assist 使能」接上后为真（经独立 4.0·dt 路径）；2572 limitation 注记标记已解决。
+- 测试：rescue_live_test (b0) 带宽断言——单帧 pitch 衰减率须 ≈4.0·dt（带 ±0.5·dt）；三态敏感：接线+bool-off PASS；仅 bool（2.2·dt）FAIL；双重施加（6.2·dt）FAIL（实测反证 ratio 0.987/0.956 vs 带 0.970-0.976）。
+- 出货物注记：代码变（main.gd）→ dist/ 出货物需重建（yuki-input lane 后续）。
+- CI：f602a87 godot job 失败于 longrun_stability_test（Linux N=4 并行下崩溃/超时，无 verdict 行；同套件 de73557/6e0bf6a 绿）→ flaky，非本单元代码/测试所致；本提交 CI 另验。

@@ -1264,8 +1264,7 @@ func _step_flight(delta: float) -> void:
 				_consume_mf_events()
 	var held: Dictionary = {}
 	var just: Dictionary = {}
-	var assist := _assist or (
-		_combat != null and float(_combat.st.get("rescue_t", 0.0)) > 0.0)
+	var assist := _assist   # 上游 FL.assist = N 键独立；救援 assist 走 4.0·dt 独立路径（5895/6728）
 	if _demo == 1:
 		held = {"move_pitch_up": _demo_t < 2.0}     # 爬升 2s 后改平（截图展示姿态）
 	elif _demo == 2:
@@ -1288,7 +1287,7 @@ func _step_flight(delta: float) -> void:
 				held[a] = bus.is_held(a)
 			if bus.just("assist_toggle"):
 				_assist = not _assist
-			assist = _assist or (_combat != null and float(_combat.st.get("rescue_t", 0.0)) > 0.0)
+			assist = _assist   # 同上：救援期 assist 不折进 bool，避免与 4.0·dt 双重施加
 			for ja in ["missile", "flares", "flares_alt", "lock_cycle",
 					"pod_toggle", "pod_zoom_in", "pod_zoom_out",
 					"hud_toggle", "mute",
@@ -1527,6 +1526,10 @@ func _p2d_post_tick(delta: float, held: Dictionary, just: Dictionary, prev_agl: 
 		var rev: Dictionary = EnvEventsCls.tick_rescue(_combat.st, delta)
 		if bool(rev.get("rescue_end", false)):
 			_push_comm("SYS", "救援结束 // 归队", "dim")
+		elif float(_combat.st.get("rescue_t", 0.0)) > 0.0:
+			# 上游 5895：rescueT>0 期间独立于 FL.assist 调 assistLevel(4.0·dt)——
+			# 此前移植只把救援折进 assist bool（2.2·dt），专用稳定化缺失（W-gap5 接线）。
+			FlightControl._assist_level(_fc_st, float(rev.get("assist_rate", 0.0)))
 	# HUD 快照（活值）+ feed
 	_last_hud = _hud_snapshot()
 	_hud.feed(_last_hud, _combat.radio)
